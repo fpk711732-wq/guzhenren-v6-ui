@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>蛊真人 V7 · 桌面+手机双端真跨框联调台</title>
+<link rel="stylesheet" href="./styles/v6-tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; overflow-x: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    background: #14171f; color: #e8ecf2; min-height: 100vh;
+  }
+  .h-topbar {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 14px; background: rgba(17, 19, 24, 0.95); border-bottom: 1px solid rgba(255, 255, 255, 0.10); color: #f4f6f9;
+  }
+  .h-brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; }
+  .h-dot { width: 8px; height: 8px; border-radius: 50%; background: #e01e2b; }
+  .h-seg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); max-width: 100%; overflow-x: auto; }
+  .h-seg button { border: 0; background: transparent; color: #c0c7d4; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .h-seg button[aria-pressed="true"] { background: #ffffff; color: #111318; }
+  .h-main { max-width: 1240px; margin: 0 auto; padding: 14px 12px 64px; display: grid; gap: 14px; }
+  .h-view[hidden] { display: none !important; }
+  .h-floor-col { max-width: 780px; margin: 0 auto; width: 100%; display: grid; gap: 10px; }
+  .h-prose-sheet {
+    background: #ffffff; color: #111318; border-radius: 18px; padding: 20px 22px;
+    border: 1px solid rgba(17, 19, 24, 0.08); box-shadow: 0 12px 34px rgba(17, 19, 24, 0.14);
+  }
+  .h-prose-body { font-family: "Songti SC", "Noto Serif SC", serif; font-size: 15px; line-height: 1.88; }
+  .h-prose-body p { margin: 0 0 10px; text-indent: 2em; }
+  .h-iframe-sim { width: 100%; border: 0; background: transparent; border-radius: 18px; }
+  .h-composer { max-width: 780px; margin: 0 auto; width: 100%; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); display: grid; gap: 8px; }
+  #send_textarea { width: 100%; min-height: 58px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(148,163,184,.35); background: rgba(15,18,26,.78); color: #f4f6f9; font: 13px/1.6 inherit; }
+  /* 精确复现酒馆助手 0x0 隐藏脚本 iframe 环境（此前曾触发 IntersectionObserver/rAF 冻结 Bug！） */
+  #hiddenTavernHelperSim { display: none; width: 0; height: 0; border: 0; }
+</style>
+</head>
+<body>
+  <iframe id="hiddenTavernHelperSim" title="模拟隐藏酒馆助手脚本子框"></iframe>
+
+  <header class="h-topbar">
+    <div class="h-brand"><span class="h-dot"></span><span>蛊真人 V7 · 双端跨框实测台</span></div>
+    <div class="h-seg">
+      <button type="button" data-view="floor" aria-pressed="true">1. 双模式状态栏 + 顶层命簿</button>
+      <button type="button" data-view="creator" aria-pressed="false">2. 扩容创角向导</button>
+      <button type="button" data-view="nav" aria-pressed="false">3. 卷首导航页</button>
+    </div>
+  </header>
+
+  <main class="h-main">
+    <section class="h-view" id="viewFloor">
+      <div class="h-floor-col">
+        <article class="h-prose-sheet">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:#525866;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(17,19,24,.09)">
+            <span style="display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#111318"><span class="h-dot"></span>蛊真人 · 演义</span>
+            <span>V7 全端排印</span>
+          </div>
+          <div class="h-prose-body">
+            <p>本页使用隐藏 0×0 子 iframe 模拟酒馆助手预挂载 panel.mjs，用于严格验证：首次打开命盘中枢立即完整显影（无需切换标签），且在命簿中打开知识库的点击与滚轮/触控滑动丝滑响应！</p>
+          </div>
+        </article>
+
+        <iframe id="simHudFrame" class="h-iframe-sim" style="height:560px" title="模拟状态栏子框"></iframe>
+      </div>
+
+      <div class="h-composer">
+        <strong style="font-size:12px;opacity:.85">模拟酒馆顶层输入框 (#send_textarea)</strong>
+        <textarea id="send_textarea" placeholder="点快捷行动或创角发送 <填卡> 均会写入此处…"></textarea>
+      </div>
+    </section>
+
+    <section class="h-view" id="viewCreator" hidden>
+      <iframe id="simCreatorFrame" class="h-iframe-sim" style="height:760px" title="模拟创角子框"></iframe>
+    </section>
+
+    <section class="h-view" id="viewNav" hidden></section>
+  </main>
+
+<script type="module">
+  import { mountNav } from './nav.mjs';
+
+  window.__GZ_V6_MOCK_DATA__ = {
+    _变量版本: '6.0.0',
+    线路: '方源线',
+    身份: { 姓名: '方源', 化名: '黑土', 性别: '男', 年龄: '十八岁', 身份: '商家城客卿', 资质: '丙等（甲等九成实际）', 体质: '无', 流派: '力道、血道', 本命蛊: '春秋蝉（六转·休眠）' },
+    修为: { 生命层次: '蛊师', 境界: '三转', 小境界: '中阶', 真元: '雪银真元', 真元余量: '78%', 仙元储备: '无', 特殊能源: '无', 伤势与状态: '完好 · 气机沉凝', 战力评估: '三转顶峰战力' },
+    剧情阶段: { 当前阶段: '05_卷2中·商家城数年', 天数: 46 },
+    时间地点: { 所在区域: '南疆', 当前地点: '商家城演武场', 当前时间: '秋日午后' },
+    资源: { 元石: 1420, 仙元石: 0 },
+    窍藏: { 类型: '空窍', 概况: '甲等九成真元海', 道痕: {}, 仙蛊屋: {}, 福地产出: {} },
+    流派境界: { '血道': '宗师', '力道': '准大师' },
+    持有蛊虫: {
+      '春秋蝉': { 转数: '六转', 流派: '宙道', 状态: '休眠', 存放: '空窍' },
+      '全力以赴蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+      '苦力蛊': { 转数: '四转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+    },
+    杀招: { '全力以赴': { 形态: '完整', 流派: '力道', 核心蛊: '全力以赴蛊、苦力蛊', 效果: '激发兽力虚影爆发重击', 消耗: '真元约2%' } },
+    方源线: { 春秋蝉状态: { 状态: '沉眠恢复', 恢复度: 34 }, 天意与宿命: { 天意盯防度: 18, 宿命蛊: '受损未复', 光阴长河: '平静' } },
+    关键关系: {
+      '白凝冰': { 修为: '三转高阶', 对玩家关系: '结盟同行（彼此提防）', 对玩家好感: 38, 对他人关系: '对商家众人冷淡', 心声: '「黑土力道进境太快。」', 空窍情况: { 真元余量: '八成', 已知蛊虫: ['冰刃蛊', '霜妖蛊'], 未暴露底牌: '未知（?）' } },
+    },
+    任务: { 当前任务: { '演武场立威': '连胜至第三内城' }, 任务记录: {} },
+    近期事件: { '商家城立威': '三连胜引发内城注目。' },
+  };
+
+  // 1) 在 display:none 的 0x0 隐藏子 iframe 中模拟酒馆助手预挂载 panel.mjs！
+  const hiddenSim = document.getElementById('hiddenTavernHelperSim');
+  hiddenSim.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">import { mountPanel } from "' + location.origin + '/panel.mjs"; mountPanel({ baseUrl: "' + location.origin + '/", targetWindow: window.parent });<\/script></body></html>';
+
+  // 2) 子框状态栏
+  const hudFrame = document.getElementById('simHudFrame');
+  hudFrame.srcdoc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><div id="m"></div><script type="module">import { mountInlineHud } from "' + location.origin + '/inline-hud.mjs"; mountInlineHud({ container: document.getElementById("m"), baseUrl: "' + location.origin + '/", data: window.parent.__GZ_V6_MOCK_DATA__ });<\/script></body></html>';
+
+  const crFrame = document.getElementById('simCreatorFrame');
+  let crLoaded = false;
+  let navInst = null;
+
+  function switchView(v) {
+    document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+    document.getElementById('viewFloor').hidden = v !== 'floor';
+    document.getElementById('viewCreator').hidden = v !== 'creator';
+    document.getElementById('viewNav').hidden = v !== 'nav';
+    if (v === 'creator' && !crLoaded) {
+      crLoaded = true;
+      crFrame.src = './creator.html?embed=1&skip=1';
+    }
+    if (v === 'nav' && !navInst) {
+      navInst = mountNav({ container: document.getElementById('viewNav'), baseUrl: './', embedded: true, onEnterCreator: () => switchView('creator') });
+    }
+  }
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+</script>
+</body>
+</html>
