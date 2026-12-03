@@ -1,0 +1,21 @@
+{
+  "version": "6.0.0",
+  "releasePath": "dist/v6.0.0/",
+  "desktopBreakpointPx": 560,
+  "timeoutMs": 8000,
+  "counts": {
+    "chars": 589,
+    "immortal": 231,
+    "mortal": 491,
+    "kills": 395,
+    "world": 83,
+    "fanon": 220
+  },
+  "assets": [
+    "nav_laser_light.jpg",
+    "nav_laser_dark.jpg",
+    "creator_bg.jpg",
+    "fangyuan_avatar_full.jpg",
+    "fangyuan_center.png"
+  ]
+}

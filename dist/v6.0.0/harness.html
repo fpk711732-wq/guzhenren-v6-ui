@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>蛊真人 V6.0 · 生产前端离线联调台 (Harness)</title>
+<link rel="stylesheet" href="./styles/v6-tokens.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    background: #14171f; color: #e8ecf2; min-height: 100vh;
+    transition: background 220ms ease, color 220ms ease;
+  }
+  body[data-host="light"] { background: #dbe2e8; color: #111318; }
+
+  .h-topbar {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 10px 20px; background: rgba(17, 19, 24, 0.92); backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10); color: #f4f6f9;
+  }
+  .h-brand { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 700; }
+  .h-dot { width: 8px; height: 8px; border-radius: 50%; background: #e01e2b; }
+  .h-seg { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); }
+  .h-seg button {
+    border: 0; background: transparent; color: #c0c7d4; padding: 5px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .h-seg button[aria-pressed="true"] { background: #ffffff; color: #111318; }
+  .h-btn {
+    border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #f4f6f9;
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .h-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+  .h-main { max-width: 1240px; margin: 0 auto; padding: 20px 20px 64px; display: grid; gap: 18px; }
+  .h-view[hidden] { display: none !important; }
+
+  .h-scn-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  body[data-host="light"] .h-scn-bar { background: rgba(255, 255, 255, 0.72); border-color: rgba(17, 19, 24, 0.08); }
+  .h-scn-list { display: flex; gap: 8px; flex-wrap: wrap; }
+  .h-scn-btn {
+    border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.07); color: inherit;
+    padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  body[data-host="light"] .h-scn-btn { border-color: rgba(17, 19, 24, 0.14); background: #ffffff; }
+  .h-scn-btn.is-active { background: #e01e2b; border-color: #e01e2b; color: #ffffff; }
+
+  /* 模拟桌面酒馆 760px 楼层列：冷白排印正文 + F1 单行速览轻壳 */
+  .h-floor-col { max-width: 760px; margin: 0 auto; width: 100%; display: grid; gap: 12px; }
+  .h-prose-sheet {
+    background: #ffffff; color: #111318; border-radius: 20px; padding: 26px 32px;
+    border: 1px solid rgba(17, 19, 24, 0.08); box-shadow: 0 12px 34px rgba(17, 19, 24, 0.14);
+  }
+  .h-prose-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid rgba(17, 19, 24, 0.09);
+    font-size: 12px; color: #525866;
+  }
+  .h-prose-body {
+    max-width: 38em; font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+    font-size: 15.5px; line-height: 1.92; color: #111318;
+  }
+  .h-prose-body p { margin: 0 0 12px; text-indent: 2em; }
+  .h-prose-body p:last-child { margin-bottom: 0; }
+
+  .h-f1-shell {
+    background: rgba(244, 247, 249, 0.96); color: #111318; border: 1px solid rgba(255, 255, 255, 0.94);
+    border-radius: 999px; padding: 7px 10px 7px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    box-shadow: 0 12px 32px rgba(17, 19, 24, 0.16);
+  }
+  .h-f1-left { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+  .h-f1-who { font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .h-f1-sep { width: 1px; height: 13px; background: rgba(17, 19, 24, 0.18); flex: 0 0 auto; }
+  .h-f1-txt { font-size: 12px; color: #464c5a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-f1-bar { width: 64px; height: 6px; background: #dce2e7; border-radius: 99px; overflow: hidden; flex: 0 0 auto; }
+  .h-f1-bar i { display: block; height: 100%; background: #e01e2b; border-radius: 99px; }
+  .h-f1-right { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .h-f1-btn {
+    border: 1px solid rgba(17, 19, 24, 0.11); background: #ffffff; color: #111318;
+    min-height: 30px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .h-f1-btn:hover { background: #e5eaee; }
+  .h-f1-btn.is-red { background: #e01e2b; border-color: #e01e2b; color: #ffffff; }
+  .h-f1-btn.is-red:hover { background: #c81622; }
+
+  /* 模拟酒馆底部输入框（检验绝不被 .gz-v6-root 样式覆盖） */
+  .h-composer {
+    max-width: 760px; margin: 0 auto; width: 100%;
+    padding: 14px 16px; border-radius: 18px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+    display: grid; gap: 8px;
+  }
+  body[data-host="light"] .h-composer { background: rgba(255, 255, 255, 0.85); border-color: rgba(17, 19, 24, 0.10); }
+  .h-composer-row { display: flex; gap: 8px; align-items: flex-end; }
+  #send_textarea {
+    flex: 1; min-height: 68px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.35); background: rgba(15, 18, 26, 0.72); color: #f4f6f9;
+    font: 13px/1.6 inherit; resize: vertical;
+  }
+  body[data-host="light"] #send_textarea { background: #ffffff; color: #111318; }
+  #send_but {
+    height: 38px; padding: 0 16px; border-radius: 12px; border: 0;
+    background: #111318; color: #ffffff; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .h-log { font-size: 11.5px; color: #9aa4b4; font-family: ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+  body[data-host="light"] .h-log { color: #525866; }
+
+  .h-embed-box { width: 100%; }
+  #user_avatar_block { display: none; }
+</style>
+</head>
+<body data-host="dark">
+  <!-- 隐藏的模拟酒馆 Persona 头像 DOM（供 panel.mjs detectStPersonaAvatar 自动识别测试） -->
+  <div id="user_avatar_block"><div class="avatar selected"><img id="simPersonaImg" src="./assets/fangyuan_avatar_full.jpg" alt=""></div></div>
+
+  <header class="h-topbar">
+    <div class="h-brand"><span class="h-dot"></span><span>蛊真人 V6.0 · 生产模块离线联调台</span></div>
+    <div class="h-seg" role="tablist">
+      <button type="button" data-view="floor" aria-pressed="true">1. 桌面楼层 + 外置命簿</button>
+      <button type="button" data-view="nav" aria-pressed="false">2. 卷首导航页 (nav.mjs)</button>
+      <button type="button" data-view="creator" aria-pressed="false">3. 入世创角 (creator.mjs)</button>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button type="button" class="h-btn" id="toggleHostBtn">切换浅色酒馆底</button>
+      <button type="button" class="h-btn" id="openPanelNowBtn">直接打开命簿大面板</button>
+    </div>
+  </header>
+
+  <main class="h-main">
+    <!-- 视图 1：桌面酒馆楼层 + 4 组真实 MVU 场景 + panel.mjs 单例 -->
+    <section class="h-view" id="viewFloor">
+      <div class="h-scn-bar">
+        <div class="h-scn-list" id="scnBtns"></div>
+        <span id="scnBadge" style="font-size:12px;opacity:.82"></span>
+      </div>
+
+      <div class="h-floor-col" style="margin-top:16px">
+        <article class="h-prose-sheet">
+          <header class="h-prose-head">
+            <span style="display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#111318"><span class="h-dot"></span>蛊真人 · 演义</span>
+            <span id="proseMeta"></span>
+          </header>
+          <div class="h-prose-body" id="proseBody"></div>
+        </article>
+
+        <!-- F1 单行速览轻壳（对应 12_[界面]状态栏.json 桌面模式） -->
+        <div class="h-f1-shell" id="f1Shell">
+          <div class="h-f1-left">
+            <span class="h-dot"></span>
+            <span class="h-f1-who" id="f1Who"></span>
+            <span class="h-f1-sep"></span>
+            <span class="h-f1-txt" id="f1Realm"></span>
+            <span class="h-f1-bar" title="真元余量"><i id="f1BarFill" style="width:78%"></i></span>
+            <span class="h-f1-txt" id="f1Loc"></span>
+          </div>
+          <div class="h-f1-right">
+            <button type="button" class="h-f1-btn" id="f1KbBtn">知识库</button>
+            <button type="button" class="h-f1-btn" id="f1ApBtn">空窍</button>
+            <button type="button" class="h-f1-btn" id="f1RelBtn">人脉</button>
+            <button type="button" class="h-f1-btn is-red" id="f1OpenBtn">展开命簿</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模拟酒馆底部输入框 -->
+      <div class="h-composer" style="margin-top:18px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;opacity:.82">
+          <strong>模拟酒馆主输入框 (#send_textarea)</strong>
+          <span>用于检验快捷行动写入与创角 &lt;填卡&gt; 报文落地</span>
+        </div>
+        <div class="h-composer-row">
+          <textarea id="send_textarea" placeholder="此处模拟 SillyTavern #send_textarea：在命簿点快捷行动或在创角点「落笔入世」会自动填入此处…"></textarea>
+          <button type="button" id="send_but">模拟发送</button>
+        </div>
+        <div class="h-log" id="hLog">[Harness] 已挂载生产版 panel.mjs / nav.mjs / creator.mjs，当前场景：A（方源线商家城）</div>
+      </div>
+    </section>
+
+    <!-- 视图 2：卷首导航页生产模块 -->
+    <section class="h-view h-embed-box" id="viewNav" hidden></section>
+
+    <!-- 视图 3：入世创角向导生产模块 -->
+    <section class="h-view h-embed-box" id="viewCreator" hidden></section>
+  </main>
+
+<script type="module">
+  import { mountPanel } from './panel.mjs';
+  import { mountNav } from './nav.mjs';
+  import { mountCreator } from './creator.mjs';
+
+  const SCENARIOS = {
+    A: {
+      label: 'A · 方源线商家城 (V6.0)',
+      proseMeta: '卷二中 · 商家城演武场 · 三转中阶',
+      prose: [
+        '演武场青石砖缝间还残留着上一场火道蛊师交锋的焦黑印记。方源负手立于石台一隅，袖中真元缓缓流转，雪银真元在空窍壁膜间无声起伏，距四转仍隔着最后两重磨砺。',
+        '高台东南角，商心慈的侍女正替主家添茶；台下喧声渐起，巨开碑双臂抱胸，眼神如鹰隼般掠过这名化名「黑土」的力道新锐。六转春秋蝉沉睡在空窍最深处，蝉翼敛息如石，唯余全力以赴蛊微微发烫。',
+      ],
+      data: {
+        _变量版本: '6.0.0',
+        线路: '方源线',
+        身份: {
+          姓名: '方源', 化名: '黑土', 性别: '男', 年龄: '十八岁', 出身: '南疆青茅山古月山寨',
+          天外之魔: '半个天外之魔（魂穿）', 身份: '商家城客卿', 资质: '丙等（甲等九成实际）',
+          体质: '无', 流派: '力道、血道（前世感悟）', 本命蛊: '春秋蝉（六转·休眠）',
+          外貌: '黑发黑瞳，面容干净沉静，气机内敛',
+        },
+        修为: {
+          生命层次: '蛊师', 境界: '三转', 小境界: '中阶', 真元: '雪银真元',
+          真元余量: '78%', 仙元: '无', 仙元储备: '无', 特殊能源: '无',
+          伤势与状态: '完好 · 气机沉凝', 战力评估: '三转顶峰战力（近身可撼四转初阶）',
+        },
+        剧情阶段: { 当前阶段: '05_卷2中·商家城数年', 当前章节: '卷2中·商家城数年', 纪年: '方源约18岁', 天数: 46 },
+        时间地点: { 当前时间: '秋日午后', 当前地点: '商家城演武场', 所在区域: '南疆', 场景: '内城演武连胜备战' },
+        资源: { 元石: 1420, 仙元石: 0, 元泉: '无', 材料: { '兽力精魄': '三份' }, 财货: { '紫荆令牌': '1枚（免演武场入场税）' } },
+        窍藏: { 类型: '空窍', 概况: '甲等九成真元海，壁膜泛银光', 道痕: {}, 仙蛊屋: {}, 福地产出: {} },
+        流派境界: { '血道': '宗师', '力道': '准大师' },
+        持有蛊虫: {
+          '春秋蝉': { 转数: '六转', 流派: '宙道', 状态: '休眠', 存放: '空窍' },
+          '全力以赴蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '白豕蛊': { 转数: '一转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '黑豕蛊': { 转数: '一转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '龙象蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '苦力蛊': { 转数: '四转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '自力更生蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '横冲蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '直撞蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '骨肉团圆蛊': { 转数: '三转', 流派: '骨道', 状态: '活跃', 存放: '空窍' },
+        },
+        杀招: {
+          '全力以赴·兽影奔袭': { 形态: '完整', 流派: '力道', 构成蛊虫: '全力以赴蛊、苦力蛊', 核验状态: '构成已核', 效果: '激发兽力虚影爆发重击', 消耗: '真元约 20%', 破绽: '忌拉长消耗战' },
+        },
+        方源线: {
+          春秋蝉状态: { 状态: '沉眠恢复', 恢复度: 34, 天意侵蚀: '未察觉', 本命化: '是' },
+          天意与宿命: { 天意盯防度: 18, 宿命蛊: '受损未复', 光阴长河: '暗流平稳' },
+          前世情报: { 保留: { '三叉山三王传承': '数月后开启，核心为定仙游线索' }, 失效: {} },
+        },
+        关键关系: {
+          '白凝冰': {
+            修为: '三转高阶（北冥冰魄体）', 外貌特征: '银发蓝瞳，白衣胜雪，神情冷峭', 情报等级: '同行盟友',
+            对玩家关系: '结盟同行（彼此提防）', 对玩家好感: 38, 对他人关系: '对商家众人冷淡疏离',
+            心声: '「黑土这厮力道进境太快，若不能尽早取回阳蛊，迟早连翻盘的缝隙都没了。」',
+            空窍情况: { 真元余量: '雪银真元约八成', 已知蛊虫: ['冰刃蛊', '霜妖蛊', '蓝鸟冰棺蛊'], 未暴露底牌: '未知（?）' },
+          },
+          '巨开碑': {
+            修为: '四转初阶', 外貌特征: '身躯魁梧如铁塔，眉骨带旧疤', 情报等级: '未交手敌手',
+            对玩家关系: '演武场假想敌（观望）', 对玩家好感: 12, 对他人关系: '与炎突并称商家城演武双壁',
+            心声: '「三转中阶便敢押重注，倒要看看他能接住老夫几成力道虚影。」',
+            空窍情况: { 真元余量: '未知（?）', 已知蛊虫: '未知（尚未交手）', 未暴露底牌: '未知（?）' },
+          },
+        },
+        任务: {
+          当前任务: { '演武场立威': '连胜至第三内城演武场，借此筹措四转晋升资源' },
+          任务记录: { '取得紫荆令牌': '已销账 · 护送商心慈入城后获赠' },
+        },
+        近期事件: { '商家城立威': '连续三场演武以纯力道破局，引起内城势脉关注。' },
+      },
+    },
+    B: {
+      label: 'B · 原创线演武 C1 迷雾',
+      proseMeta: '卷二中 · 原创线 · 商家城内城演武台',
+      prose: [
+        '沈砚收掌退开半步，指骨犹带着青铜皮蛊震颤后的微麻。台下众人目光大多追向白衣银发的白凝冰，唯有角落里那名自称「黑土」的客卿淡淡瞥了他一眼，旋即收回视线。',
+        '巨开碑立在四转席位边缘，四转初阶的威压若隐若现；他尚未出手，空窍底细一片混沌，绝非眼下所能轻易窥破。',
+      ],
+      data: {
+        _变量版本: '6.0.0',
+        线路: '原创线',
+        身份: {
+          姓名: '沈砚', 化名: '青石散人', 性别: '男', 年龄: '十九岁', 出身: '南疆商队遗孤',
+          天外之魔: '本地人', 身份: '南疆散修', 资质: '乙等资质', 体质: '无',
+          流派: '力道、土道', 本命蛊: '青铜皮蛊（三转·活跃）', 外貌: '眉目沉稳，青灰劲装',
+        },
+        修为: {
+          生命层次: '蛊师', 境界: '三转', 小境界: '初阶', 真元: '雪银真元',
+          真元余量: '64%', 仙元: '无', 仙元储备: '无', 特殊能源: '无',
+          伤势与状态: '右臂轻微震伤', 战力评估: '三转中游（偏守御）',
+        },
+        剧情阶段: { 当前阶段: '05_卷2中·商家城数年', 当前章节: '卷2中·商家城数年', 纪年: '商燕飞执掌商家城期', 天数: 19 },
+        时间地点: { 当前时间: '申时末', 当前地点: '商家城内城演武台', 所在区域: '南疆', 场景: '初遇黑土与白凝冰' },
+        资源: { 元石: 560, 仙元石: 0, 元泉: '无', 材料: {}, 财货: {} },
+        窍藏: { 类型: '空窍', 概况: '乙等七成真元海', 道痕: {}, 仙蛊屋: {}, 福地产出: {} },
+        流派境界: { '力道': '普通', '土道': '普通' },
+        持有蛊虫: {
+          '青铜皮蛊': { 转数: '三转', 流派: '力道', 状态: '活跃', 存放: '空窍' },
+          '地听肉耳草': { 转数: '二转', 流派: '信道', 状态: '活跃', 存放: '空窍' },
+          '石盾蛊': { 转数: '三转', 流派: '土道', 状态: '虚弱', 存放: '空窍' },
+        },
+        杀招: {},
+        关键关系: {
+          '白凝冰': {
+            修为: '三转高阶', 外貌特征: '银发蓝瞳，冷冽孤傲', 情报等级: '交手观测',
+            对玩家关系: '一面之缘（略有兴味）', 对玩家好感: 26, 对他人关系: '与黑土结盟同行，暗怀戒备',
+            心声: '「这散修出拳倒是沉稳，比那些只懂堆砌花哨蛊虫的世家子顺眼些。」',
+            空窍情况: { 真元余量: '约八成（交手观测）', 已知蛊虫: ['冰刃蛊', '寒霜蛊'], 未暴露底牌: '未知（?）' },
+          },
+          '巨开碑': {
+            修为: '四转初阶', 外貌特征: '铁塔巨汉，神态倨傲', 情报等级: '未交手迷雾',
+            对玩家关系: '陌生（轻视）', 对玩家好感: 0, 对他人关系: '与炎突并称商家城演武双壁',
+            心声: '「不过三转初阶的散修，也配入我眼？」',
+            空窍情况: { 真元余量: '未知（?）', 已知蛊虫: '未知（?）', 未暴露底牌: '未知（?）' },
+          },
+        },
+        方源动态: {
+          位置: '商家城南城客栈', 伪装身份: '黑土', 修为: '三转中阶',
+          阶段目标状态: '已取得紫荆令牌（已销账）；全力以赴蛊与苦力蛊到位；备战三叉山前夕',
+          敌对度: 5, 掌握玩家情报量: 15, 被杀次数: 0,
+        },
+        任务: {
+          当前任务: { '在演武场站稳脚跟': '修复虚弱的石盾蛊并赚取元石' },
+          任务记录: { '随商队抵城': '已销账' },
+        },
+        近期事件: { '内城演武交锋': '以石盾蛊硬抗三转风刃取胜，引起白凝冰侧目。' },
+      },
+    },
+    C: {
+      label: 'C · 二创外挂特殊能源',
+      proseMeta: '沙盒线 · 二创蛊虫兼容检验 · 特殊能源亮显',
+      prose: [
+        '胸腔间那股近乎荒蛮的搏动缓缓平复，天与暴君蛊蛰伏在肉身筋骨深处，未借半分真元催动，单凭纯粹肉身体魄便将十步外的青铜鼎震出一道细纹。',
+        '袖中观世山海蛊光华微敛，空窍侧栏额外开辟出的「定力」与「体力」刻度清晰稳定，与传统真元互不干扰。',
+      ],
+      data: {
+        _变量版本: '6.0.0',
+        线路: '沙盒',
+        身份: {
+          姓名: '陆峥', 化名: '', 性别: '男', 年龄: '二十二岁', 出身: '天外行者',
+          天外之魔: '完整天外之魔', 身份: '独立武道蛊师', 资质: '甲等资质', 体质: '纯肉身特化（天与暴君）',
+          流派: '体道（二创）、智道', 本命蛊: '天与暴君蛊（四转·活跃）', 外貌: '身姿挺拔，黑衣利落',
+        },
+        修为: {
+          生命层次: '蛊师', 境界: '四转', 小境界: '初阶', 真元: '黄金真元',
+          真元余量: '92%', 仙元: '无', 仙元储备: '无', 特殊能源: '定力 88% · 体力 充沛（纯肉身态）',
+          伤势与状态: '完好 · 体魄亢奋', 战力评估: '四转中上（纯粹肉身爆发）',
+        },
+        剧情阶段: { 当前阶段: '05_卷2中·商家城数年', 当前章节: '沙盒推演', 纪年: '二创兼容实测', 天数: 7 },
+        时间地点: { 当前时间: '子时', 当前地点: '南疆·试剑静室', 所在区域: '南疆', 场景: '二创外挂特殊能源校验' },
+        资源: { 元石: 3200, 仙元石: 0, 元泉: '无', 材料: {}, 财货: {} },
+        窍藏: { 类型: '空窍', 概况: '真元与二创定力/体力双轨独立运行', 道痕: {}, 仙蛊屋: {}, 福地产出: {} },
+        流派境界: { '力道': '大师', '智道': '准大师' },
+        持有蛊虫: {
+          '天与暴君蛊': { 转数: '四转', 流派: '二创·体道', 状态: '活跃', 存放: '肉身' },
+          '观世山海蛊': { 转数: '四转', 流派: '二创·智道', 状态: '活跃', 存放: '空窍' },
+          '七宗罪·傲慢蛊': { 转数: '三转', 流派: '二创·魂道', 状态: '封印', 存放: '空窍' },
+        },
+        杀招: {
+          '暴君破阵': { 形态: '完整', 流派: '二创·体道', 构成蛊虫: '天与暴君蛊', 核验状态: '构成已核', 效果: '零真元纯肉身突进碎阵', 消耗: '体力二成（零真元）', 破绽: '开启纯肉身态时禁催其他凡蛊' },
+        },
+        关键关系: {},
+        任务: { 当前任务: { '校验二创外挂边界': '确认天与暴君蛊与传统真元互不串扰' }, 任务记录: {} },
+        近期事件: { '纯肉身边界验证': '确认持有天与暴君蛊时正确亮显特殊能源，且未干扰常规力道蛊师逻辑。' },
+      },
+    },
+    D: {
+      label: 'D · V5.5.0 旧档向下兼容',
+      proseMeta: '旧档快照（无 _变量版本 / 嵌套心声对象）',
+      prose: [
+        '此场景直接装载 V5.5.0 旧版存档结构：缺少 _变量版本、缺少真元余量/特殊能源、缺少对玩家/对他人分轨与 C1 空窍情况，且心声为旧版嵌套对象。用于证明 V6.0 前端读取旧楼层零报错。',
+      ],
+      data: {
+        线路: '方源线',
+        剧情阶段: { 当前阶段: '02_卷1中·传承兽潮', 天数: 12 },
+        时间地点: { 所在区域: '南疆', 当前地点: '青茅山古月山寨' },
+        身份: { 姓名: '方源', 资质: '丙等', 本命蛊: '春秋蝉' },
+        修为: { 生命层次: '蛊师', 境界: '二转', 小境界: '中阶', 真元: '赤铁真元' },
+        资源: { 元石: 240 },
+        持有蛊虫: {
+          '月光蛊': { 转数: '一转', 流派: '光道', 状态: '活跃' },
+          '酒虫': { 转数: '一转', 流派: '食道', 状态: '活跃' },
+        },
+        关键关系: {
+          '古月方正': {
+            修为: '二转初阶', 关系: '胞弟（忌惮且不甘）', 立场: '同族竞争',
+            心声: { 未言之语: '哥哥为什么像变了一个人？', 所思所图: '想在年终考核上赢过他一次。' },
+          },
+        },
+      },
+    },
+  };
+
+  let curScn = 'A';
+  const logEl = document.getElementById('hLog');
+  function log(msg) {
+    const t = new Date().toTimeString().slice(0, 8);
+    logEl.textContent = `[${t}] ${msg}\n` + logEl.textContent;
+  }
+
+  // 挂载生产版外置大面板单例
+  const panel = mountPanel({ baseUrl: './' });
+
+  // 渲染楼层场景
+  function applyScenario(key) {
+    curScn = key;
+    const s = SCENARIOS[key];
+    document.querySelectorAll('#scnBtns button').forEach((b) => b.classList.toggle('is-active', b.dataset.scn === key));
+    document.getElementById('scnBadge').textContent = `当前 MVU 版本：${s.data._变量版本 || 'V5.5.0 旧档'}`;
+    document.getElementById('proseMeta').textContent = s.proseMeta;
+    const body = document.getElementById('proseBody');
+    body.replaceChildren();
+    s.prose.forEach((p) => { const pe = document.createElement('p'); pe.textContent = p; body.appendChild(pe); });
+
+    const id = s.data.身份 || {};
+    const cult = s.data.修为 || {};
+    const place = s.data.时间地点 || {};
+    document.getElementById('f1Who').textContent = `${id.姓名 || '无名'} · ${s.data.线路 || '—'}`;
+    document.getElementById('f1Realm').textContent = `${cult.境界 || '—'}${cult.小境界 ? '·' + cult.小境界 : ''}`;
+    document.getElementById('f1Loc').textContent = [place.所在区域, place.当前地点].filter(Boolean).join('·') || '—';
+    const pctMatch = String(cult.真元余量 || '').match(/(\d+(?:\.\d+)?)\s*%/);
+    document.getElementById('f1BarFill').style.width = (pctMatch ? pctMatch[1] : '72') + '%';
+
+    panel.refresh({ data: s.data });
+    log(`已切换测试场景 ${key}：${s.label}`);
+  }
+
+  const scnWrap = document.getElementById('scnBtns');
+  Object.entries(SCENARIOS).forEach(([k, s]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'h-scn-btn';
+    b.dataset.scn = k;
+    b.textContent = s.label;
+    b.addEventListener('click', () => applyScenario(k));
+    scnWrap.appendChild(b);
+  });
+
+  document.getElementById('f1OpenBtn').addEventListener('click', () => panel.open('overview', { data: SCENARIOS[curScn].data }));
+  document.getElementById('openPanelNowBtn').addEventListener('click', () => panel.open('overview', { data: SCENARIOS[curScn].data }));
+  document.getElementById('f1ApBtn').addEventListener('click', () => panel.open('aperture', { data: SCENARIOS[curScn].data }));
+  document.getElementById('f1RelBtn').addEventListener('click', () => panel.open('rel', { data: SCENARIOS[curScn].data }));
+  document.getElementById('f1KbBtn').addEventListener('click', (e) => panel.open('kb', { cat: 'chars', triggerEl: e.currentTarget, data: SCENARIOS[curScn].data }));
+
+  // 延迟按需挂载 nav.mjs / creator.mjs
+  let navInst = null;
+  let creatorInst = null;
+
+  function switchView(view) {
+    document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    document.getElementById('viewFloor').hidden = view !== 'floor';
+    document.getElementById('viewNav').hidden = view !== 'nav';
+    document.getElementById('viewCreator').hidden = view !== 'creator';
+
+    if (view === 'nav' && !navInst) {
+      navInst = mountNav({
+        container: document.getElementById('viewNav'),
+        baseUrl: './',
+        embedded: true,
+        onEnterCreator: () => { log('卷首导航点击「翻开命簿」→ 跳转至入世创角向导'); switchView('creator'); },
+      });
+    }
+    if (view === 'creator' && !creatorInst) {
+      creatorInst = mountCreator({
+        container: document.getElementById('viewCreator'),
+        baseUrl: './',
+        embedded: true,
+        onBackToNav: () => switchView('nav'),
+        onSubmitFillCard: (txt) => {
+          const ta = document.getElementById('send_textarea');
+          ta.value = txt;
+          log('创角向导已生成 <填卡> 报文并写入模拟输入框（长度 ' + txt.length + ' 字）');
+          switchView('floor');
+        },
+      });
+    }
+  }
+  document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+
+  document.getElementById('toggleHostBtn').addEventListener('click', (e) => {
+    const next = document.body.dataset.host === 'dark' ? 'light' : 'dark';
+    document.body.dataset.host = next;
+    e.currentTarget.textContent = next === 'dark' ? '切换浅色酒馆底' : '切换深色酒馆底';
+  });
+
+  document.getElementById('send_but').addEventListener('click', () => {
+    const ta = document.getElementById('send_textarea');
+    const txt = ta.value.trim();
+    if (!txt) { log('输入框为空，未发送。'); return; }
+    log('模拟酒馆发送消息：\n' + txt.slice(0, 260) + (txt.length > 260 ? '\n…（已截断显示）' : ''));
+    ta.value = '';
+  });
+
+  applyScenario('A');
+</script>
+</body>
+</html>

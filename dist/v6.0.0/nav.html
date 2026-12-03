@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>蛊真人 V6.0 · 卷首导航页</title>
+<link rel="stylesheet" href="./styles/v6-tokens.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #eaeef1; overflow: hidden; height: 100%; }
+  #gzNavMount { height: 100%; }
+</style>
+</head>
+<body>
+<div id="gzNavMount"></div>
+<script type="module">
+  import { mountNav } from './nav.mjs';
+  const params = new URLSearchParams(window.location.search);
+  const embedded = params.get('embed') === '1';
+  const baseUrl = params.get('base') || './';
+  mountNav({
+    container: document.getElementById('gzNavMount'),
+    baseUrl,
+    embedded,
+  });
+</script>
+</body>
+</html>

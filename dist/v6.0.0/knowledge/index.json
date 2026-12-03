@@ -1,0 +1,19 @@
+{
+  "version": "6.0.0",
+  "counts": {
+    "chars": 589,
+    "immortal": 231,
+    "mortal": 491,
+    "kills": 395,
+    "world": 83,
+    "fanon": 220
+  },
+  "shards": {
+    "chars": "knowledge/chars.json",
+    "immortal": "knowledge/immortal_gu.json",
+    "mortal": "knowledge/mortal_gu.json",
+    "kills": "knowledge/killer_moves.json",
+    "world": "knowledge/world.json",
+    "fanon": "knowledge/fanon.json"
+  }
+}
