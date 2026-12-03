@@ -1,0 +1,439 @@
+/**
+ * 《蛊真人 V6.0.1》远程知识库模块 (lib/kb-modal.mjs)
+ * - 跨 iframe 顶层窗口安全挂载：默认挂载到同源顶层 SillyTavern 视口（彻底避免在狭小聊天气泡 iframe 内被遮罩压住）
+ * - iOS 26 液体玻璃从触发按钮弹性弹开；角色志滚轮左收肖像横向叙事，无图角色纯净冷白留白底
+ * - 支持可选 onPickItem 回调（创角向导中点开知识库可直接一键把蛊虫/杀招加入空窍）
+ * - 懒加载静态分片 JSON + 8000ms AbortController 超时 + 重试降级 + 零未消毒 DOM
+ */
+
+const TIMEOUT_MS = 8000;
+const CATS = [
+  ['chars', '角色志（横向叙事）', 'knowledge/chars.json'],
+  ['immortal', '仙蛊图鉴', 'knowledge/immortal_gu.json'],
+  ['mortal', '凡蛊图鉴', 'knowledge/mortal_gu.json'],
+  ['kills', '杀招配方', 'knowledge/killer_moves.json'],
+  ['world', '五域设定', 'knowledge/world.json'],
+  ['fanon', '二创外挂', 'knowledge/fanon.json'],
+];
+
+export function resolveTopWindow() {
+  let cur = window;
+  try {
+    while (cur.parent && cur.parent !== cur) {
+      void cur.parent.document;
+      cur = cur.parent;
+    }
+  } catch (_) {}
+  return cur;
+}
+
+export function ensureStylesheetInDoc(baseUrl, doc) {
+  const id = 'gz-v6-tokens-css';
+  const existing = doc.getElementById(id);
+  const href = baseUrl + 'styles/v6-tokens.css';
+  if (existing) {
+    if (existing.getAttribute('href') !== href) existing.setAttribute('href', href);
+    return;
+  }
+  const link = doc.createElement('link');
+  link.id = id;
+  link.rel = 'stylesheet';
+  link.href = href;
+  (doc.head || doc.documentElement).appendChild(link);
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = TIMEOUT_MS) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'force-cache' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, onPickItem = null } = {}) {
+  const base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+  const topWin = useTopWindow ? resolveTopWindow() : window;
+  const doc = (mountRoot && mountRoot.ownerDocument) || topWin.document;
+  ensureStylesheetInDoc(base, doc);
+
+  let ownedHost = null;
+  let hostRoot = mountRoot;
+  if (!hostRoot) {
+    ownedHost = doc.createElement('div');
+    ownedHost.className = 'gz-v6-root';
+    ownedHost.dataset.gzKbPortal = '1';
+    doc.body.appendChild(ownedHost);
+    hostRoot = ownedHost;
+  }
+
+  function el(tag, cls, text) {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  const cache = new Map();
+  let curCat = 'chars';
+  let curCharId = '方源';
+  let charP = 0;
+  let charTarget = 0;
+  let rafId = 0;
+  let charRefs = null;
+  let listLimit = 48;
+  let activePickCb = onPickItem;
+
+  const bg = el('div', 'gz-kb-bg');
+  bg.setAttribute('role', 'dialog');
+  bg.setAttribute('aria-modal', 'true');
+  bg.setAttribute('aria-label', '蛊真人远程知识库');
+
+  const dialog = el('div', 'gz-kb-dialog');
+  const head = el('div', 'gz-kb-head');
+  const hLeft = el('div');
+  hLeft.style.display = 'flex';
+  hLeft.style.alignItems = 'center';
+  hLeft.style.gap = '10px';
+  hLeft.appendChild(el('span', 'gz-red-dot'));
+  const titleEl = el('strong', '', '远程知识库 · iOS 液体玻璃视窗');
+  titleEl.style.fontSize = '15.5px';
+  hLeft.appendChild(titleEl);
+  hLeft.appendChild(el('span', 'gz-sub', 'v6.0.1 静态分片托管'));
+  const closeBtn = el('button', 'gz-btn', '关闭');
+  closeBtn.type = 'button';
+  closeBtn.style.minHeight = '30px';
+  head.appendChild(hLeft);
+  head.appendChild(closeBtn);
+
+  const tools = el('div', 'gz-kb-tools');
+  const tabBar = el('div', 'gz-seg');
+  const filterInput = el('input', 'gz-input');
+  filterInput.type = 'text';
+  filterInput.placeholder = '输入名称或关键词实时筛选…';
+  filterInput.style.flex = '1';
+  filterInput.style.minWidth = '160px';
+  tools.appendChild(tabBar);
+  tools.appendChild(filterInput);
+
+  const body = el('div', 'gz-kb-body');
+  dialog.appendChild(head);
+  dialog.appendChild(tools);
+  dialog.appendChild(body);
+  bg.appendChild(dialog);
+  hostRoot.appendChild(bg);
+
+  function close() {
+    bg.classList.remove('is-open');
+    if (rafId) { topWin.cancelAnimationFrame(rafId); rafId = 0; }
+  }
+  closeBtn.addEventListener('click', close);
+  bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+
+  function onDocKey(e) {
+    if (e.key === 'Escape' && bg.classList.contains('is-open')) close();
+  }
+  doc.addEventListener('keydown', onDocKey);
+
+  function applyCharP(p) {
+    if (!charRefs) return;
+    const shrinkP = Math.min(1, p / 0.36);
+    const eased = 1 - Math.pow(1 - shrinkP, 3);
+    charRefs.photoPane.style.width = (100 - eased * 65).toFixed(2) + '%';
+    charRefs.wheelBtn.style.opacity = String(Math.max(0, 1 - shrinkP * 2.2).toFixed(2));
+    charRefs.wheelBtn.style.pointerEvents = shrinkP > 0.45 ? 'none' : 'auto';
+    const railP = Math.max(0, Math.min(1, (p - 0.38) / 0.62));
+    const vpW = charRefs.storyVp.clientWidth || 560;
+    const railW = charRefs.storyRail.scrollWidth || 1240;
+    const shift = Math.max(0, railW - vpW + 16);
+    charRefs.storyRail.style.transform = 'translate3d(' + (-railP * shift).toFixed(1) + 'px,0,0)';
+    charRefs.storyRail.style.opacity = String(Math.min(1, Math.max(0, (p - 0.14) * 3.4)).toFixed(2));
+    charRefs.scrubFill.style.width = (p * 100).toFixed(1) + '%';
+    charRefs.pctLbl.textContent = p < 0.04
+      ? '全幅画册页（滚动滚轮收拢）'
+      : (p < 0.36 ? '肖像向左收拢 ' + Math.round(p * 100) + '%' : '横向叙事推进 ' + Math.round(p * 100) + '%');
+  }
+
+  function tickLerp() {
+    const diff = charTarget - charP;
+    const reduced = hostRoot.getAttribute('data-gz-reduced') === 'true';
+    if (Math.abs(diff) < 0.0015 || reduced) {
+      charP = charTarget;
+      applyCharP(charP);
+      rafId = 0;
+      return;
+    }
+    charP += diff * 0.16;
+    applyCharP(charP);
+    rafId = topWin.requestAnimationFrame(tickLerp);
+  }
+
+  function setCharTarget(v) {
+    charTarget = Math.max(0, Math.min(1, v));
+    if (!rafId) rafId = topWin.requestAnimationFrame(tickLerp);
+  }
+
+  function renderChars(list) {
+    const q = filterInput.value.trim().toLowerCase();
+    const filtered = list.filter((c) => {
+      if (!q) return true;
+      return (c.name || '').toLowerCase().includes(q)
+        || (c.id || '').toLowerCase().includes(q)
+        || (c.alias || '').toLowerCase().includes(q)
+        || (c.rank || '').toLowerCase().includes(q)
+        || (c.keys || []).some((k) => k.toLowerCase().includes(q));
+    });
+    if (!filtered.length) {
+      body.appendChild(el('div', 'gz-sub', '暂无匹配人物词条'));
+      return;
+    }
+    const active = filtered.find((c) => c.id === curCharId || c.name === curCharId)
+      || filtered.find((c) => (c.keys || []).includes(curCharId) || (c.name || '').includes(curCharId))
+      || filtered[0];
+    curCharId = active.id;
+
+    const strip = el('div', 'gz-char-strip');
+    const picks = el('div', 'gz-char-picks');
+    filtered.slice(0, 18).forEach((c) => {
+      const b = el('button', 'gz-btn' + (c.id === active.id ? ' is-black' : ''), c.name);
+      b.type = 'button';
+      b.style.minHeight = '28px';
+      b.style.padding = '2px 11px';
+      b.addEventListener('click', () => { curCharId = c.id; charP = 0; charTarget = 0; renderCurrent(list); });
+      picks.appendChild(b);
+    });
+    strip.appendChild(picks);
+    strip.appendChild(el('span', 'gz-sub', `共匹配 ${filtered.length} 位 · 滚轮向左收拢展开叙事`));
+    body.appendChild(strip);
+
+    const stage = el('div', 'gz-char-stage');
+    const photoPane = el('div', 'gz-char-photo');
+    const hasImg = Boolean(active.img);
+
+    function switchToBlank() {
+      photoPane.classList.add('is-blank');
+      if (!photoPane.querySelector('.gz-char-blank-tag')) {
+        const bt = el('div', 'gz-char-blank-tag');
+        bt.appendChild(el('span', 'gz-red-dot'));
+        bt.appendChild(el('span', '', '肖像留白 · 待补充'));
+        photoPane.appendChild(bt);
+      }
+    }
+
+    if (hasImg) {
+      const img = el('img');
+      img.src = active.img.startsWith('http') || active.img.startsWith('data:') ? active.img : (base + active.img);
+      img.alt = active.name + '肖像';
+      img.addEventListener('error', () => { img.remove(); const g = photoPane.querySelector('.gz-char-grad'); if (g) g.remove(); switchToBlank(); }, { once: true });
+      photoPane.appendChild(img);
+      photoPane.appendChild(el('div', 'gz-char-grad'));
+    } else {
+      switchToBlank();
+    }
+
+    const cap = el('div', 'gz-char-cap');
+    cap.appendChild(el('h3', '', active.name));
+    cap.appendChild(el('div', 'gz-char-meta', [active.alias, active.rank].filter(Boolean).join(' · ')));
+    photoPane.appendChild(cap);
+
+    const wheelBtn = el('button', 'gz-char-wheel-btn');
+    wheelBtn.type = 'button';
+    wheelBtn.appendChild(el('span', 'gz-red-dot'));
+    wheelBtn.appendChild(el('span', '', hasImg ? '滚轮收拢照片 · 点此展开 ⇢' : '滚轮收拢留白页 · 展开介绍 ⇢'));
+    wheelBtn.addEventListener('click', () => setCharTarget(0.55));
+    photoPane.appendChild(wheelBtn);
+
+    const storyVp = el('div', 'gz-char-story-vp');
+    const storyRail = el('div', 'gz-char-rail');
+    (active.chapters || []).forEach((ch) => {
+      const card = el('article', 'gz-chap-card');
+      const no = el('div', 'gz-chap-no');
+      no.appendChild(el('span', 'gz-red-dot'));
+      no.appendChild(el('span', '', ch.no || ''));
+      card.appendChild(no);
+      card.appendChild(el('h4', '', ch.title || ''));
+      card.appendChild(el('p', '', ch.body || ''));
+      card.appendChild(el('div', 'gz-chap-foot', ch.foot || ''));
+      storyRail.appendChild(card);
+    });
+    storyVp.appendChild(storyRail);
+    stage.appendChild(photoPane);
+    stage.appendChild(storyVp);
+    body.appendChild(stage);
+
+    const scrub = el('div', 'gz-scrubber');
+    const pctLbl = el('span', 'gz-sub');
+    pctLbl.style.minWidth = '165px';
+    const track = el('div', 'gz-scrub-track');
+    const fill = el('div', 'gz-scrub-fill');
+    track.appendChild(fill);
+    track.addEventListener('click', (ev) => {
+      const r = track.getBoundingClientRect();
+      setCharTarget((ev.clientX - r.left) / Math.max(1, r.width));
+    });
+    const bWrap = el('div');
+    bWrap.style.display = 'flex';
+    bWrap.style.gap = '6px';
+    const bReset = el('button', 'gz-btn', '复原全幅');
+    bReset.type = 'button'; bReset.style.minHeight = '28px';
+    bReset.addEventListener('click', () => setCharTarget(0));
+    const bStep = el('button', 'gz-btn is-red', '推进一步 ⇢');
+    bStep.type = 'button'; bStep.style.minHeight = '28px';
+    bStep.addEventListener('click', () => setCharTarget(charTarget >= 0.92 ? 0 : Math.min(1, charTarget + 0.34)));
+    bWrap.appendChild(bReset);
+    bWrap.appendChild(bStep);
+    scrub.appendChild(pctLbl);
+    scrub.appendChild(track);
+    scrub.appendChild(bWrap);
+    body.appendChild(scrub);
+
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      setCharTarget(charTarget + d * 0.00115);
+    }, { passive: false });
+
+    charRefs = { photoPane, storyVp, storyRail, wheelBtn, scrubFill: fill, pctLbl };
+    applyCharP(charP);
+  }
+
+  function renderCards(list) {
+    const q = filterInput.value.trim().toLowerCase();
+    const filtered = list.filter((it) => {
+      if (!q) return true;
+      return (it.t || '').toLowerCase().includes(q)
+        || (it.b || '').toLowerCase().includes(q)
+        || (it.tag || '').toLowerCase().includes(q)
+        || (it.k || []).some((k) => k.toLowerCase().includes(q));
+    });
+    body.appendChild(el('div', 'gz-sub', `当前分类共收录 ${list.length} 条，命中 ${filtered.length} 条`));
+    if (!filtered.length) {
+      body.appendChild(el('div', 'gz-sub', '暂无匹配词条，可换个关键词重试'));
+      return;
+    }
+    const grid = el('div', 'gz-grid-2');
+    filtered.slice(0, listLimit).forEach((it) => {
+      const card = el('article', 'gz-glass-card');
+      card.style.padding = '15px 18px';
+      const top = el('div');
+      top.style.display = 'flex'; top.style.justifyContent = 'space-between'; top.style.alignItems = 'center'; top.style.gap = '8px';
+      top.appendChild(el('strong', '', it.t));
+      const rightBox = el('div');
+      rightBox.style.display = 'flex'; rightBox.style.alignItems = 'center'; rightBox.style.gap = '6px';
+      rightBox.appendChild(el('span', 'gz-pill-tag' + (curCat === 'fanon' ? ' is-red' : ''), it.tag || ''));
+      if (typeof activePickCb === 'function' && ['immortal', 'mortal', 'kills', 'fanon'].includes(curCat)) {
+        const pickBtn = el('button', 'gz-btn is-black', curCat === 'kills' ? '＋ 录为杀招' : '＋ 加入空窍');
+        pickBtn.type = 'button';
+        pickBtn.style.minHeight = '26px';
+        pickBtn.style.padding = '2px 9px';
+        pickBtn.style.fontSize = '11px';
+        pickBtn.addEventListener('click', () => {
+          activePickCb(curCat, it);
+          pickBtn.textContent = '✓ 已加入';
+        });
+        rightBox.appendChild(pickBtn);
+      }
+      top.appendChild(rightBox);
+      const p = el('div', '', it.b);
+      p.style.fontSize = '12.8px'; p.style.color = 'var(--gz-ink-2)'; p.style.lineHeight = '1.72';
+      card.appendChild(top);
+      card.appendChild(p);
+      grid.appendChild(card);
+    });
+    body.appendChild(grid);
+    if (filtered.length > listLimit) {
+      const more = el('button', 'gz-btn', `展开更多（剩余 ${filtered.length - listLimit} 条）`);
+      more.type = 'button';
+      more.style.justifySelf = 'center';
+      more.addEventListener('click', () => { listLimit += 60; renderCurrent(list); });
+      body.appendChild(more);
+    }
+  }
+
+  function renderCurrent(list) {
+    body.replaceChildren();
+    charRefs = null;
+    if (curCat === 'chars') renderChars(list);
+    else renderCards(list);
+  }
+
+  async function loadCategory(catId) {
+    const spec = CATS.find((c) => c[0] === catId) || CATS[0];
+    curCat = spec[0];
+    listLimit = 48;
+    Array.from(tabBar.children).forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.cat === curCat));
+    });
+    if (cache.has(curCat)) {
+      renderCurrent(cache.get(curCat));
+      return;
+    }
+    body.replaceChildren(el('div', 'gz-sub', `正在从远程分片加载「${spec[1]}」…`));
+    try {
+      const raw = await fetchJsonWithTimeout(base + spec[2]);
+      const items = Array.isArray(raw) ? raw : (raw.items || []);
+      cache.set(curCat, items);
+      if (curCat === spec[0]) renderCurrent(items);
+    } catch (err) {
+      body.replaceChildren();
+      const box = el('div', 'gz-glass-card');
+      box.appendChild(el('strong', '', '远程知识库分片加载失败或超时（8000ms）'));
+      box.appendChild(el('div', 'gz-sub', '请检查网络连通性，或点击下方按钮重试；游戏主流程不受影响。'));
+      const retry = el('button', 'gz-btn is-red', '重新加载本分类');
+      retry.type = 'button';
+      retry.style.justifySelf = 'start';
+      retry.addEventListener('click', () => loadCategory(curCat));
+      box.appendChild(retry);
+      body.appendChild(box);
+    }
+  }
+
+  CATS.forEach(([id, label]) => {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.dataset.cat = id;
+    b.setAttribute('aria-pressed', String(id === curCat));
+    b.addEventListener('click', () => { filterInput.value = ''; loadCategory(id); });
+    tabBar.appendChild(b);
+  });
+
+  filterInput.addEventListener('input', () => {
+    if (cache.has(curCat)) renderCurrent(cache.get(curCat));
+  });
+
+  function open(catId = 'chars', triggerEl = null, focusChar = null, pickCb = undefined) {
+    if (pickCb !== undefined) activePickCb = pickCb;
+    if (focusChar) { curCharId = focusChar; charP = 0; charTarget = 0; }
+    let ox = 50, oy = 50;
+    if (triggerEl && typeof triggerEl.getBoundingClientRect === 'function') {
+      try {
+        const r = triggerEl.getBoundingClientRect();
+        const sameDoc = triggerEl.ownerDocument === doc;
+        if (sameDoc) {
+          ox = Math.max(8, Math.min(92, ((r.left + r.width / 2) / Math.max(1, topWin.innerWidth)) * 100));
+          oy = Math.max(8, Math.min(92, ((r.top + r.height / 2) / Math.max(1, topWin.innerHeight)) * 100));
+        }
+      } catch (_) {}
+    }
+    dialog.style.setProperty('--lg-ox', ox.toFixed(1) + '%');
+    dialog.style.setProperty('--lg-oy', oy.toFixed(1) + '%');
+    bg.classList.remove('is-open');
+    void dialog.offsetWidth;
+    bg.classList.add('is-open');
+    loadCategory(catId);
+  }
+
+  return {
+    open,
+    close,
+    destroy() {
+      close();
+      doc.removeEventListener('keydown', onDocKey);
+      bg.remove();
+      if (ownedHost) ownedHost.remove();
+    },
+  };
+}
