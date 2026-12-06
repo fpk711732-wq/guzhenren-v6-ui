@@ -136,16 +136,22 @@
 .gz-pill-tag.is-dormant { background: var(--gz-canvas); color: var(--gz-ink-3); border: 1px dashed var(--gz-line-strong); }
 .gz-pill-tag.is-red { background: var(--gz-red-soft); color: var(--gz-red-deep); }
 
-/* ─── 外置单例全屏大面板「命簿·全卷」(100dvh) ─── */
+/* ─── 外置单例全屏大面板「命簿·全卷」(原生 dialog Top Layer + 100dvh，彻底脱离酒馆 html translateZ(0)/scrollY) ─── */
+.gz-v6-root dialog.gz-overlay-shell,
 .gz-overlay-shell {
-  position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh;
-  z-index: 2147483000; isolation: isolate;
+  position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100dvh;
+  max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; outline: none;
+  z-index: 2147483000; isolation: isolate; color: var(--gz-ink);
   background: radial-gradient(circle at 52% 28%, #f7f9fb 0%, #eaeef1 58%, #dfe5ea 100%);
   overflow: hidden;
   opacity: 0; pointer-events: none; visibility: hidden;
   transform: scale(0.985);
   transition: opacity 240ms var(--gz-ease), transform 280ms var(--gz-ease), visibility 0s linear 260ms;
 }
+.gz-v6-root dialog.gz-overlay-shell:not(.is-open) { display: none; }
+.gz-v6-root dialog.gz-overlay-shell::backdrop { background: transparent; }
+.gz-v6-root dialog.gz-overlay-shell.is-open,
 .gz-overlay-shell.is-open {
   opacity: 1; pointer-events: auto; visibility: visible; transform: none;
   transition: opacity 240ms var(--gz-ease), transform 280ms var(--gz-ease), visibility 0s linear 0s;
@@ -386,7 +392,7 @@
 .gz-wave-bar.is-dark { background: var(--gz-obsidian); }
 .gz-quick-strip { display: flex; gap: 8px; flex-wrap: wrap; }
 .gz-toast {
-  position: fixed; left: 50%; bottom: 78px; z-index: 2147483640;
+  position: fixed; left: 50%; top: calc(100vh - 96px); top: calc(100dvh - 96px); bottom: auto; z-index: 2147483640;
   transform: translate3d(-50%, 16px, 0); opacity: 0; pointer-events: none;
   padding: 9px 16px; border-radius: 999px; background: var(--gz-obsidian); color: var(--gz-white);
   font-size: 12.5px; font-weight: 600; box-shadow: 0 14px 36px rgba(17, 19, 24, 0.28);
@@ -395,21 +401,35 @@
 .gz-toast.is-show { opacity: 1; transform: translate3d(-50%, 0, 0); }
 .gz-toast.is-bad { background: var(--gz-red-deep); }
 
-/* ─── iOS 26 液体玻璃知识库视窗 + 人物滚轮左收横向叙事 ─── */
+/* ─── iOS 26 液体玻璃知识库视窗（原生 dialog Top Layer + 运行时像素自校准，100% 脱离宿主裁切与滚动偏移） ─── */
+.gz-v6-root dialog.gz-kb-bg,
 .gz-kb-bg {
-  position: fixed; inset: 0; z-index: 2147483500;
-  background: rgba(12, 16, 24, 0.24); backdrop-filter: blur(0px);
-  display: grid; place-items: center; padding: 24px;
+  position: fixed; top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100vh; height: 100dvh;
+  max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; outline: none; box-shadow: none;
+  z-index: 2147483500; isolation: isolate; color: var(--gz-ink);
+  background: rgba(12, 16, 24, 0.30);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 24px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
   opacity: 0; pointer-events: none; visibility: hidden;
-  transition: opacity 280ms var(--gz-ease), backdrop-filter 340ms var(--gz-ease), visibility 0s linear 300ms;
+  transition: opacity 240ms var(--gz-ease), visibility 0s linear 260ms;
 }
+.gz-v6-root dialog.gz-kb-bg:not(.is-open) { display: none; }
+.gz-v6-root dialog.gz-kb-bg::backdrop {
+  background: rgba(12, 16, 24, 0.32);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+}
+.gz-v6-root dialog.gz-kb-bg.is-open,
 .gz-kb-bg.is-open {
   opacity: 1; pointer-events: auto; visibility: visible;
-  backdrop-filter: blur(18px) saturate(140%);
-  transition: opacity 260ms var(--gz-ease), backdrop-filter 340ms var(--gz-ease), visibility 0s linear 0s;
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  backdrop-filter: blur(14px) saturate(135%);
+  transition: opacity 220ms var(--gz-ease), visibility 0s linear 0s;
 }
 .gz-kb-dialog {
-  position: relative; width: min(1000px, 100%); max-width: 100%; max-height: 88vh; border-radius: 30px;
+  position: relative; margin: auto; width: min(1000px, 100%); max-width: 100%;
+  max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); border-radius: 30px;
   background: linear-gradient(148deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 246, 252, 0.78) 48%, rgba(255, 255, 255, 0.90) 100%);
   -webkit-backdrop-filter: blur(32px) saturate(185%);
   backdrop-filter: blur(32px) saturate(185%);
@@ -440,7 +460,7 @@
 .gz-kb-head { position: relative; z-index: 5; min-width: 0; max-width: 100%; padding: 14px 22px; border-bottom: 1px solid rgba(17, 19, 24, 0.07); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gz-kb-title { font-size: 15.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gz-kb-tools { position: relative; z-index: 5; min-width: 0; max-width: 100%; padding: 9px 22px; background: rgba(255, 255, 255, 0.38); border-bottom: 1px solid rgba(17, 19, 24, 0.06); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.gz-kb-body { position: relative; z-index: 5; min-width: 0; max-width: 100%; padding: 14px 22px 18px; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.gz-kb-body { position: relative; z-index: 5; min-width: 0; min-height: 0; max-width: 100%; padding: 14px 22px 18px; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
 
 .gz-char-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .gz-char-picks { display: flex; gap: 6px; flex-wrap: wrap; max-height: 68px; overflow-y: auto; min-width: 0; max-width: 100%; }
@@ -879,11 +899,18 @@
   .gz-dock-btn { min-height: 30px; padding: 4px 8px; font-size: 11.5px; gap: 4px; }
   .gz-dock-sep { display: none; }
   .gz-dock-chip { height: 30px; padding: 0 8px; font-size: 11.5px; }
-  .gz-toast { bottom: calc(64px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); text-align: center; }
+  .gz-toast { top: calc(100vh - 84px); top: calc(100dvh - 84px - env(safe-area-inset-bottom)); bottom: auto; max-width: calc(100vw - 24px); text-align: center; }
 
-  /* iOS 26 液体玻璃知识库手机端（零横向溢出 + 单指左右滑动横向叙事 + 单屏全可见） */
-  .gz-kb-bg { padding: 8px; }
-  .gz-kb-dialog { width: 100%; max-width: 100%; max-height: 92dvh; border-radius: 22px; }
+  /* iOS 26 液体玻璃知识库手机端（显式 100dvh 满屏防酒馆零高塌陷 + 安全区留白 + 单屏全可见） */
+  .gz-kb-bg {
+    padding: max(10px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+  }
+  .gz-kb-dialog {
+    width: 100%; max-width: 100%;
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    border-radius: 22px;
+  }
   .gz-kb-head { padding: 10px 12px; gap: 8px; }
   .gz-kb-head .gz-sub { display: none; }
   .gz-kb-title { font-size: 14px; }

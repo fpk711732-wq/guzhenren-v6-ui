@@ -88,8 +88,8 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   let listLimit = 48;
   let activePickCb = onPickItem;
 
-  const bg = el('div', 'gz-kb-bg');
-  bg.setAttribute('role', 'dialog');
+  const bg = el('dialog', 'gz-kb-bg');
+  bg.dataset.gzVer = '7.0.3';
   bg.setAttribute('aria-modal', 'true');
   bg.setAttribute('aria-label', '蛊真人远程知识库');
 
@@ -104,7 +104,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   hLeft.appendChild(el('span', 'gz-red-dot'));
   const titleEl = el('strong', 'gz-kb-title', '远程知识库 · iOS 液体玻璃视窗');
   hLeft.appendChild(titleEl);
-  hLeft.appendChild(el('span', 'gz-sub', 'v7.0.0 双端静态分片托管'));
+  hLeft.appendChild(el('span', 'gz-sub', 'v7.0.3 双端静态分片托管'));
   const closeBtn = el('button', 'gz-btn', '关闭');
   closeBtn.type = 'button';
   closeBtn.style.minHeight = '30px';
@@ -129,12 +129,96 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   bg.appendChild(dialog);
   hostRoot.appendChild(bg);
 
+  let syncTimer = 0;
+  function syncViewportRect() {
+    if (!bg.classList.contains('is-open')) return;
+    const vv = topWin.visualViewport;
+    const vw = Math.max(240, Math.round((vv && vv.width) || topWin.innerWidth || doc.documentElement.clientWidth || 390));
+    const vh = Math.max(240, Math.round((vv && vv.height) || topWin.innerHeight || doc.documentElement.clientHeight || 640));
+    const isMobile = vw <= 640;
+    const padY = isMobile ? 10 : 24;
+    const padX = isMobile ? 8 : 24;
+
+    bg.style.setProperty('position', 'fixed', 'important');
+    bg.style.setProperty('display', 'flex', 'important');
+    bg.style.setProperty('flex-direction', 'column', 'important');
+    bg.style.setProperty('align-items', 'center', 'important');
+    bg.style.setProperty('justify-content', 'center', 'important');
+    bg.style.setProperty('inset', 'auto', 'important');
+    bg.style.setProperty('top', '0px', 'important');
+    bg.style.setProperty('left', '0px', 'important');
+    bg.style.setProperty('right', 'auto', 'important');
+    bg.style.setProperty('bottom', 'auto', 'important');
+    bg.style.setProperty('width', vw + 'px', 'important');
+    bg.style.setProperty('height', vh + 'px', 'important');
+    bg.style.setProperty('max-width', 'none', 'important');
+    bg.style.setProperty('max-height', 'none', 'important');
+    bg.style.setProperty('min-width', '0', 'important');
+    bg.style.setProperty('min-height', '0', 'important');
+    bg.style.setProperty('margin', '0', 'important');
+    bg.style.setProperty('border', '0', 'important');
+    bg.style.setProperty('border-radius', '0', 'important');
+    bg.style.setProperty('padding', `${padY}px ${padX}px`, 'important');
+    bg.style.setProperty('box-sizing', 'border-box', 'important');
+    bg.style.setProperty('overflow-y', 'auto', 'important');
+    bg.style.setProperty('overflow-x', 'hidden', 'important');
+    bg.style.setProperty('transform', 'none', 'important');
+
+    // 实测屏幕坐标自校验：无论宿主 html/body 存在 translateZ(0)、scrollTop、zoom 或主题覆写，强行对齐真实视口 (0, 0)
+    try {
+      const r = bg.getBoundingClientRect();
+      const targetTop = (vv && vv.offsetTop) ? vv.offsetTop : 0;
+      const targetLeft = (vv && vv.offsetLeft) ? vv.offsetLeft : 0;
+      if (Math.abs(r.top - targetTop) > 1.5) {
+        bg.style.setProperty('top', Math.round(targetTop - r.top) + 'px', 'important');
+      }
+      if (Math.abs(r.left - targetLeft) > 1.5) {
+        bg.style.setProperty('left', Math.round(targetLeft - r.left) + 'px', 'important');
+      }
+    } catch (_) {}
+
+    const innerW = isMobile ? Math.max(224, vw - padX * 2) : Math.min(1000, Math.max(280, vw - padX * 2));
+    const innerMaxH = Math.max(220, vh - padY * 2);
+    dialog.style.setProperty('width', innerW + 'px', 'important');
+    dialog.style.setProperty('max-width', '100%', 'important');
+    dialog.style.setProperty('max-height', innerMaxH + 'px', 'important');
+    dialog.style.setProperty('margin', 'auto', 'important');
+    dialog.style.setProperty('flex', '0 1 auto', 'important');
+  }
+
+  let vpBound = false;
+  function bindViewportSync() {
+    if (vpBound) return;
+    vpBound = true;
+    topWin.addEventListener('resize', syncViewportRect, { passive: true });
+    topWin.addEventListener('scroll', syncViewportRect, { passive: true });
+    if (topWin.visualViewport) {
+      topWin.visualViewport.addEventListener('resize', syncViewportRect);
+      topWin.visualViewport.addEventListener('scroll', syncViewportRect);
+    }
+  }
+  function unbindViewportSync() {
+    if (!vpBound) return;
+    vpBound = false;
+    topWin.removeEventListener('resize', syncViewportRect);
+    topWin.removeEventListener('scroll', syncViewportRect);
+    if (topWin.visualViewport) {
+      topWin.visualViewport.removeEventListener('resize', syncViewportRect);
+      topWin.visualViewport.removeEventListener('scroll', syncViewportRect);
+    }
+  }
+
   function close() {
     bg.classList.remove('is-open');
+    bg.style.removeProperty('display');
+    unbindViewportSync();
+    if (syncTimer) { topWin.clearTimeout(syncTimer); syncTimer = 0; }
     if (rafId) { topWin.cancelAnimationFrame(rafId); rafId = 0; }
+    try { if (bg.open && typeof bg.close === 'function') bg.close(); } catch (_) {}
   }
   closeBtn.addEventListener('click', close);
   bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+  bg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 
   function onDocKey(e) {
     if (e.key === 'Escape' && bg.classList.contains('is-open')) close();
@@ -392,9 +476,11 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
 
   function renderCurrent(list) {
     body.replaceChildren();
+    body.scrollTop = 0;
     charRefs = null;
     if (curCat === 'chars') renderChars(list);
     else renderCards(list);
+    syncViewportRect();
   }
 
   async function loadCategory(catId) {
@@ -457,9 +543,19 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
     }
     dialog.style.setProperty('--lg-ox', ox.toFixed(1) + '%');
     dialog.style.setProperty('--lg-oy', oy.toFixed(1) + '%');
+    // 优先进入浏览器原生 Top Layer（#top-layer），彻底脱离宿主 html translateZ(0) / body fixed / scrollY 裁切！
+    try {
+      if (!bg.open && typeof bg.showModal === 'function') bg.showModal();
+    } catch (_) {}
     bg.classList.remove('is-open');
-    void dialog.offsetWidth;
     bg.classList.add('is-open');
+    bg.scrollTop = 0;
+    syncViewportRect();
+    void dialog.offsetWidth;
+    bindViewportSync();
+    topWin.requestAnimationFrame(syncViewportRect);
+    if (syncTimer) topWin.clearTimeout(syncTimer);
+    syncTimer = topWin.setTimeout(syncViewportRect, 140);
     loadCategory(catId);
   }
 

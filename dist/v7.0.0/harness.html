@@ -37,7 +37,16 @@
   #send_textarea { width: 100%; min-height: 58px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(148,163,184,.35); background: rgba(15,18,26,.78); color: #f4f6f9; font: 13px/1.6 inherit; }
   /* 精确复现酒馆助手 0x0 隐藏脚本 iframe 环境（此前曾触发 IntersectionObserver/rAF 冻结 Bug！） */
   #hiddenTavernHelperSim { display: none; width: 0; height: 0; border: 0; }
+  /* 复现 SillyTavern 手机端 (<1000px) html translateZ(0) + body position:fixed 零高陷阱，以及滚动偏移陷阱 */
+  html.st-mobile-trap { -webkit-transform: translateZ(0); transform: translateZ(0); }
+  html.st-mobile-trap body { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; overflow-y: auto; }
+  html.st-scroll-trap { -webkit-transform: translateZ(0); transform: translateZ(0); }
+  html.st-scroll-trap body { min-height: 2200px; padding-top: 480px; }
 </style>
+<script>
+if (location.search.includes('st_mobile_trap=1')) document.documentElement.classList.add('st-mobile-trap');
+if (location.search.includes('st_scroll_trap=1')) document.documentElement.classList.add('st-scroll-trap');
+</script>
 </head>
 <body>
   <iframe id="hiddenTavernHelperSim" title="模拟隐藏酒馆助手脚本子框"></iframe>

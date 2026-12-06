@@ -6,7 +6,7 @@
  */
 import { createKbModal, resolveTopWindow, ensureStylesheetInDoc } from './lib/kb-modal.mjs';
 
-const VERSION = '7.0.0';
+const VERSION = '7.0.3';
 
 function makeEl(doc) {
   return function el(tag, cls, text) {
@@ -148,11 +148,64 @@ export function mountPanel(options = {}) {
   root.setAttribute('data-gz-reduced', 'false');
   doc.body.appendChild(root);
 
-  const shell = el('div', 'gz-overlay-shell');
-  shell.setAttribute('role', 'dialog');
+  const shell = el('dialog', 'gz-overlay-shell');
+  shell.dataset.gzVer = VERSION;
   shell.setAttribute('aria-modal', 'true');
   shell.setAttribute('aria-label', '蛊真人 V7 命簿全卷');
+  shell.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   root.appendChild(shell);
+
+  let shellSyncTimer = 0;
+  function syncShellRect() {
+    if (!shell.classList.contains('is-open')) return;
+    const vv = topWin.visualViewport;
+    const vw = Math.max(240, Math.round((vv && vv.width) || topWin.innerWidth || doc.documentElement.clientWidth || 390));
+    const vh = Math.max(240, Math.round((vv && vv.height) || topWin.innerHeight || doc.documentElement.clientHeight || 640));
+    shell.style.setProperty('position', 'fixed', 'important');
+    shell.style.setProperty('display', 'block', 'important');
+    shell.style.setProperty('inset', 'auto', 'important');
+    shell.style.setProperty('top', '0px', 'important');
+    shell.style.setProperty('left', '0px', 'important');
+    shell.style.setProperty('right', 'auto', 'important');
+    shell.style.setProperty('bottom', 'auto', 'important');
+    shell.style.setProperty('width', vw + 'px', 'important');
+    shell.style.setProperty('height', vh + 'px', 'important');
+    shell.style.setProperty('max-width', 'none', 'important');
+    shell.style.setProperty('max-height', 'none', 'important');
+    shell.style.setProperty('margin', '0', 'important');
+    shell.style.setProperty('padding', '0', 'important');
+    shell.style.setProperty('border', '0', 'important');
+    shell.style.setProperty('border-radius', '0', 'important');
+    shell.style.setProperty('transform', 'none', 'important');
+    try {
+      const r = shell.getBoundingClientRect();
+      const targetTop = (vv && vv.offsetTop) ? vv.offsetTop : 0;
+      const targetLeft = (vv && vv.offsetLeft) ? vv.offsetLeft : 0;
+      if (Math.abs(r.top - targetTop) > 1.5) shell.style.setProperty('top', Math.round(targetTop - r.top) + 'px', 'important');
+      if (Math.abs(r.left - targetLeft) > 1.5) shell.style.setProperty('left', Math.round(targetLeft - r.left) + 'px', 'important');
+    } catch (_) {}
+  }
+  let shellVpBound = false;
+  function bindShellSync() {
+    if (shellVpBound) return;
+    shellVpBound = true;
+    topWin.addEventListener('resize', syncShellRect, { passive: true });
+    topWin.addEventListener('scroll', syncShellRect, { passive: true });
+    if (topWin.visualViewport) {
+      topWin.visualViewport.addEventListener('resize', syncShellRect);
+      topWin.visualViewport.addEventListener('scroll', syncShellRect);
+    }
+  }
+  function unbindShellSync() {
+    if (!shellVpBound) return;
+    shellVpBound = false;
+    topWin.removeEventListener('resize', syncShellRect);
+    topWin.removeEventListener('scroll', syncShellRect);
+    if (topWin.visualViewport) {
+      topWin.visualViewport.removeEventListener('resize', syncShellRect);
+      topWin.visualViewport.removeEventListener('scroll', syncShellRect);
+    }
+  }
 
   const vp = el('div', 'gz-panel-vp');
   shell.appendChild(vp);
@@ -1082,28 +1135,45 @@ export function mountPanel(options = {}) {
     Object.entries(viewEls).forEach(([id, v]) => { v.hidden = id !== state.activeTab; v.classList.remove('is-squash-out', 'is-drop-in'); });
     vp.scrollTop = 0;
     renderAll();
+    try {
+      if (!shell.open && typeof shell.showModal === 'function') shell.showModal();
+    } catch (_) {}
+    if (toastEl.parentNode !== shell) shell.appendChild(toastEl);
     shell.classList.add('is-open');
+    syncShellRect();
+    bindShellSync();
     vp.scrollTop = 0;
     onScroll();
     syncDock(state.dockPinned);
     // 顶层窗口打开后立即显影首屏及近屏模块（绝不因隐藏子框 IntersectionObserver 失效而留白！）
     topWin.requestAnimationFrame(() => {
+      syncShellRect();
       const curView = viewEls[state.activeTab];
       if (curView) curView.querySelectorAll('.gz-reveal').forEach((n) => n.classList.add('is-in'));
       onScroll();
     });
+    if (shellSyncTimer) topWin.clearTimeout(shellSyncTimer);
+    shellSyncTimer = topWin.setTimeout(syncShellRect, 140);
   }
 
   function close() {
     setMega(false);
     shell.classList.remove('is-open');
+    shell.style.removeProperty('display');
+    unbindShellSync();
+    if (shellSyncTimer) { topWin.clearTimeout(shellSyncTimer); shellSyncTimer = 0; }
+    try { if (shell.open && typeof shell.close === 'function') shell.close(); } catch (_) {}
+    if (toastEl.parentNode !== root) root.appendChild(toastEl);
   }
 
   function destroy() {
     state.destroyed = true;
+    unbindShellSync();
+    if (shellSyncTimer) { topWin.clearTimeout(shellSyncTimer); shellSyncTimer = 0; }
     clearTabTimers();
     clearTimeout(state.toastTimer);
     doc.removeEventListener('keydown', onKeydown);
+    try { if (shell.open && typeof shell.close === 'function') shell.close(); } catch (_) {}
     kb.destroy();
     root.remove();
     if (topWin.__GZ_V6_PANEL__ === api) delete topWin.__GZ_V6_PANEL__;
