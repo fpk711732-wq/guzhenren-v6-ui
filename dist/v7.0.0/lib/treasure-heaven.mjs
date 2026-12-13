@@ -36,6 +36,7 @@ const MULTIVERSE_STALLS = [
     origin: '漫威 MCU',
     name: '无限手套·矮人王乌鲁锻造胚体',
     rank: '大千奇物·法则容器（空槽）',
+    powerTier: '等价八转准法则档（需嵌高转仙材/晶石）',
     dao: '诸天器道',
     price: 0,
     currency: '仙元石',
@@ -54,6 +55,7 @@ const MULTIVERSE_STALLS = [
     origin: '漫威 MCU',
     name: '时间宝石·阿戈摩托之眼（封存态）',
     rank: '大千奇物·异界时间法则结晶',
+    powerTier: '等价八转准法则档（局部时间机制）',
     dao: '宙道相类',
     price: 0,
     currency: '仙元石',
@@ -72,6 +74,7 @@ const MULTIVERSE_STALLS = [
     origin: '火影忍者',
     name: '永恒万花筒写轮眼（秘药封存一对）',
     rank: '大千血继·瞳术奇物',
+    powerTier: '等价六转仙级档（魂/幻洞察机制）',
     dao: '魂道/幻道相类',
     price: 0,
     currency: '仙元石',
@@ -90,6 +93,7 @@ const MULTIVERSE_STALLS = [
     origin: '火影忍者',
     name: '轮回眼（秘液封存单只）',
     rank: '大千仙人眼·六道瞳术奇物',
+    powerTier: '等价七转仙级档（斥引/摄魂机制）',
     dao: '魂道/律道/力道相类',
     price: 0,
     currency: '仙元石',
@@ -108,6 +112,7 @@ const MULTIVERSE_STALLS = [
     origin: '火影忍者',
     name: '初代火影·柱间细胞原液（三管）',
     rank: '大千生物奇材·木道生机精华',
+    powerTier: '等价六转仙级档（木道生机增幅）',
     dao: '木道/变化道相类',
     price: 0,
     currency: '仙元石',
@@ -126,6 +131,7 @@ const MULTIVERSE_STALLS = [
     origin: '七龙珠',
     name: '加林塔·仙豆一布袋（七粒）',
     rank: '大千灵药·瞬愈奇果',
+    powerTier: '等价五转凡级消耗品（7次瞬愈外伤）',
     dao: '食道/木道相类',
     price: 0,
     currency: '仙元石',
@@ -144,6 +150,7 @@ const MULTIVERSE_STALLS = [
     origin: '海贼王',
     name: '响雷果实·自然系恶魔果实',
     rank: '大千奇果·雷电元素化本源',
+    powerTier: '等价七转仙级档（雷道攻防/元素化）',
     dao: '雷道/变化道相类',
     price: 0,
     currency: '仙元石',
@@ -162,6 +169,7 @@ const MULTIVERSE_STALLS = [
     origin: '死神 BLEACH',
     name: '斩魄刀浅打·微末崩玉残片',
     rank: '大千魂器·炼魂演化奇物',
+    powerTier: '等价七转仙级档（随魂魄成长）',
     dao: '魂道/剑道相类',
     price: 0,
     currency: '仙元石',
@@ -180,6 +188,7 @@ const MULTIVERSE_STALLS = [
     origin: 'Fate / 型月',
     name: '天之锁·巴比伦残链（三丈）',
     rank: '大千宝具残片·律禁拘束奇物',
+    powerTier: '等价八转准法则档（对高道痕增压拘束）',
     dao: '律道/禁道相类',
     price: 0,
     currency: '仙元石',
@@ -198,6 +207,7 @@ const MULTIVERSE_STALLS = [
     origin: '钢之炼金术师',
     name: '贤者之石·完整绯红结晶',
     rank: '大千炼道奇物·等价交换增幅核',
+    powerTier: '等价七转仙级一次性炼道燃料',
     dao: '炼道/魂道相类',
     price: 0,
     currency: '仙元石',
@@ -216,6 +226,7 @@ const MULTIVERSE_STALLS = [
     origin: '咒术回战',
     name: '特级咒具·游云（赤红三节棍）',
     rank: '大千兵刃·纯力道增幅奇具',
+    powerTier: '等价六转仙级档（纯肉身力道倍增）',
     dao: '力道相类',
     price: 0,
     currency: '仙元石',
@@ -234,6 +245,7 @@ const MULTIVERSE_STALLS = [
     origin: '宝可梦',
     name: '西尔佛秘造·大师球（空球一枚）',
     rank: '大千奴道奇具·收兽胶囊',
+    powerTier: '等价六转仙级一次性奴道机制',
     dao: '奴道/宇道相类',
     price: 0,
     currency: '仙元石',
@@ -252,6 +264,7 @@ const MULTIVERSE_STALLS = [
     origin: '犬夜叉',
     name: '四魂之玉（完整净光态）',
     rank: '大千魂珠·妖灵增幅奇珍',
+    powerTier: '等价六转仙级档（魂道温养增幅）',
     dao: '魂道/光道相类',
     price: 0,
     currency: '仙元石',
@@ -1289,7 +1302,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
         ? [
             {
               role: 'system',
-              content: '你是《蛊真人》原创/沙盒线专属「宝黄天·大千世界」诸天以物换物集市生成器。严守世界隔离规则：所有异界 ACG 道具只属于对应 ACG 世界，绝非蛊界本土产物，且交易对象 seller 必须是该 ACG 作品里真实有名字的原著角色（例如火影的大蛇丸/志村团藏/宇智波带土、漫威的收藏家蒂万/奇异博士、海贼的多弗朗明哥、死神的浦原喜助、Fate的吉尔伽美什、咒术的伏黑甚尔、宝可梦的坂木、崩坏/原神/JOJO等对应原著角色），严禁使用蛊界蛊仙或无名散修作为卖家！只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(该作品标志性道具/血脉/神器), origin(出处作品名), rank(如"大千奇物·法则道具"), dao(在蛊界最接近的流派，如"宙道相类"、"魂道相类"), barterWant(25字内，写明该 ACG 角色想从玩家手里换取的蛊界仙材、胆识蛊、寿蛊、仙蛊方或奇蛊), light(如"诸天宝光七丈五尺"), seller(该 ACG 世界原著具名角色名，严禁写模糊代号), persona(一句话还原该原著角色的性格与说话口吻), desc(45字内，写出原物特性及落入蛊界后的道痕衔接与合理代价)。',
+              content: '你是《蛊真人》原创/沙盒线专属「宝黄天·大千世界」诸天以物换物集市生成器。严守世界隔离规则：所有异界 ACG 道具只属于对应 ACG 世界，绝非蛊界本土产物，且交易对象 seller 必须是该 ACG 作品里真实有名字的原著角色（例如火影的大蛇丸/志村团藏/宇智波带土、漫威的收藏家蒂万/奇异博士、海贼的多弗朗明哥、死神的浦原喜助、Fate的吉尔伽美什、咒术的伏黑甚尔、宝可梦的坂木、崩坏/原神/JOJO等对应原著角色），严禁使用蛊界蛊仙或无名散修作为卖家！只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(该作品标志性道具/血脉/神器), origin(出处作品名), rank(如"大千奇物·法则道具"), powerTier(等价蛊界战力档，必须锚定在"等价五转凡级 / 等价六转仙级 / 等价七转仙级 / 等价八转准法则"四档之一，绝不超九转), dao(在蛊界最接近的流派，如"宙道相类"、"魂道相类"), barterWant(25字内，写明该 ACG 角色想从玩家手里换取的蛊界仙材、胆识蛊、寿蛊、仙蛊方或奇蛊), light(如"诸天宝光七丈五尺"), seller(该 ACG 世界原著具名角色名，严禁写模糊代号), persona(一句话还原该原著角色的性格与说话口吻), desc(45字内，写出原物特性及落入蛊界后的道痕衔接与合理代价)。',
             },
             {
               role: 'user',
@@ -1319,6 +1332,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
           origin: cleanLine(it.origin) || '诸天异界',
           name: cleanLine(it.name) || '诸天奇物',
           rank: cleanLine(it.rank) || '大千奇物',
+          powerTier: cleanLine(it.powerTier) || '等价六转仙级档',
           dao: cleanLine(it.dao) || '诸天法则',
           price: 0,
           currency: '仙元石',
@@ -1469,7 +1483,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
             存放: '仙窍',
           };
         } else if (stall.cat === 'multiverse') {
-          sd.资源.财货[stall.name] = `源自${stall.origin || '诸天'}（与${stall.seller}隔界以物换物 · 玩家独有大千世界奇物）`;
+          sd.资源.财货[stall.name] = `源自${stall.origin || '诸天'}｜${stall.powerTier || '等价六转仙级档'}｜与${stall.seller}隔界以物换物（玩家独有大千世界奇物）`;
         } else if (stall.cat === 'rare') {
           const prevVal = sd.资源.财货[stall.name];
           sd.资源.财货[stall.name] = prevVal ? `${prevVal} + 新购1份` : `${stall.rank || '宝黄天奇珍'}（天灵交割）`;
@@ -1488,7 +1502,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     const note = isSell
       ? `[宝黄天交割] 我在宝黄天将「${stall.name}」卖予匿名神念「${stall.seller}」，经天灵交割净得 ${price} 块${curKey}。`
       : (isBarter
-        ? `[宝黄天·大千世界交割] 我透过唯有自身可触及的大千世界通道，隔界与「${stall.origin || '异界'}」的【${stall.seller}】以物换物成交：付出${offerStr || '约定奇珍'}${price > 0 ? `并补差 ${price} 块${curKey}` : ''}，换得「${stall.name}」（${stall.light}，异界独有奇物，蛊界本土无人知晓亦无人持有）并由天灵直交入窍。`
+        ? `[宝黄天·大千世界交割] 我透过唯有自身可触及的大千世界通道，隔界与「${stall.origin || '异界'}」的【${stall.seller}】以物换物成交：付出${offerStr || '约定奇珍'}${price > 0 ? `并补差 ${price} 块${curKey}` : ''}，换得「${stall.name}」（${stall.powerTier || '等价六转仙级档'}，${stall.light}，异界独有奇物，蛊界本土无人知晓亦无人持有）并由天灵直交入窍。`
         : `[宝黄天交割] 我耗费神念在宝黄天与「${stall.seller}」议价成交，支付 ${price} 块${curKey}${barterTxt}，购得「${stall.name}」（${stall.light}）并由天灵直交入窍。`);
     lastDealSummary = note;
 
@@ -1657,6 +1671,12 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       if (st.matchedGu) lightRow.appendChild(el('span', 'gz-pill-tag is-red', `适配 ${st.matchedGu}`));
       card.appendChild(lightRow);
 
+      if (st.powerTier) {
+        const tierLine = el('div', 'gz-sub', `蛊界战力对标：${st.powerTier}`);
+        tierLine.style.color = '#8a5a00';
+        tierLine.style.fontWeight = '700';
+        card.appendChild(tierLine);
+      }
       if (st.barterWant) {
         const wantLine = el('div', 'gz-sub', `交换意向：${st.barterWant}`);
         wantLine.style.color = '#111318';
