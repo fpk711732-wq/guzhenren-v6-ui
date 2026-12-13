@@ -21,10 +21,19 @@ const LIFE_TIERS = ['凡人', '蛊师', '蛊仙', '仙僵', '尊者'];
 const GENDERS = ['男', '女', '无 / 特殊'];
 const APTITUDES = ['甲等资质', '乙等资质', '丙等资质', '丁等资质', '十绝体', '至尊仙胎', '无窍凡人'];
 const CONSTITUTIONS = [
-  '无特殊体质', '北冥冰魄体', '古月阴荒体', '大力真武体', '逍遥智心体',
-  '万金妙华体', '宇宙大衍体', '炎煌雷泽体', '太阳莽林体', '纯梦求真体',
+  '无特殊体质', '太日阳莽体', '古月阴荒体', '北冥冰魄体', '炎煌雷泽体',
+  '万金妙华体', '大力真武体', '逍遥智心体', '森海轮回体', '纯梦求真体',
   '仙僵之躯', '至尊仙体', '纯粹肉身特化（二创）',
 ];
+const ERA_PRESETS = [
+  ['方源出生前 100 年', '方源出生前 100 年'],
+  ['方源出生前 500 年', '方源出生前 500 年'],
+  ['三王时代', '三王时代（方源出生前数百年）'],
+  ['中古 · 巨阳时代', '中古时代 · 巨阳仙尊年间'],
+  ['上古 / 太古纪元', '太古时代 · 异人林立'],
+];
+const HALO_STYLES = ['大贤者', '原著智道推演', '毒舌军师', '自定义风格'];
+const CUSTOM_ERA_CODE = '00_沙盒自定义纪元';
 const TIANWAI_OPTS = ['否（五域本地人）', '半个天外之魔（魂穿）', '完整天外之魔'];
 const REGIONS = ['南疆', '北原', '中洲', '东海', '西漠', '太古两黑天', '仙窍福地内'];
 const APERTURE_TYPES = ['凡人空窍', '下等福地', '中等福地', '上等福地', '超级福地', '洞天', '死窍（仙僵）', '至尊仙窍'];
@@ -148,10 +157,19 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     immortalEssence: '',
     specialEnergy: '',
     apertureType: '凡人空窍',
+    apertureName: '',
+    landSpirit: '',
+    timeFlow: '',
+    nextCalamity: '',
+    heavenEarthQi: '',
     apertureSummary: '',
     daoMarks: [],      // [{ dao, count }]
     guHouses: [],      // [{ name, turn, state }]
     production: [],    // [{ name, cycle, state }]
+    clones: [],        // [{ name, rank, dao, location, role }]
+    wisdomHaloOn: false,
+    wisdomHaloStyle: '大贤者',
+    wisdomHaloCustom: '',
     goal: '',
     landing: '',
     gus: [],
@@ -202,6 +220,13 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   }
 
   function applyStageDefaults(code, forceIdentity = false) {
+    if (code === CUSTOM_ERA_CODE) {
+      form.stageCode = CUSTOM_ERA_CODE;
+      if (!cleanLine(form.year) || /^方源/.test(cleanLine(form.year)) && !/出生前|降世前/.test(cleanLine(form.year))) {
+        form.year = '方源出生前 300 年';
+      }
+      return;
+    }
     const st = findStage(code);
     if (!st) return;
     form.stageCode = st.code;
@@ -231,6 +256,11 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
       form.insights = Object.entries(ins).map(([k, v]) => `${k}：${v}`).join('；');
       const ap = st.aperture || {};
       form.apertureType = ap.type || (IMMORTAL_RANKS.has(form.realm) ? '中等福地' : '凡人空窍');
+      form.apertureName = ap.name || '';
+      form.landSpirit = ap.spirit || '';
+      form.timeFlow = ap.timeFlow || '';
+      form.nextCalamity = ap.calamity || '';
+      form.heavenEarthQi = ap.qi || '';
       form.apertureSummary = ap.summary || '';
       form.guHouses = Array.isArray(ap.houses) ? ap.houses.map((h) => ({ name: h.name || '', turn: h.turn || '七转', state: h.state || '完好' })) : [];
       form.production = Array.isArray(ap.production) ? ap.production.map((p) => ({ name: p.name || '', cycle: p.cycle || '稳定', state: p.state || '正常' })) : [];
@@ -312,14 +342,23 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
         else lines.push('  ' + seg);
       });
     }
+    const isCustomEra = form.stageCode === CUSTOM_ERA_CODE || (form.line !== '方源线' && /出生前|降世前|太古|远古|上古|中古|近古|三王时代|前\s*\d+\s*年/.test(cleanLine(form.year)));
     lines.push('剧情阶段：');
-    add('当前阶段', st ? st.code : form.stageCode);
-    add('当前章节', st ? st.chapter : '');
+    add('当前阶段', isCustomEra ? CUSTOM_ERA_CODE : (st ? st.code : form.stageCode));
+    add('当前章节', isCustomEra ? '沙盒自定义纪元' : (st ? st.chapter : ''));
     add('纪年', form.year);
     lines.push('时间地点：');
     add('当前地点', form.location); add('所在区域', form.region); add('场景', form.condition);
     lines.push('窍藏：');
-    add('类型', form.apertureType || (imm ? '中等福地' : '凡人空窍'));
+    add('类型', imm ? '仙窍' : '空窍');
+    add('品阶', form.apertureType || (imm ? '中等福地' : '凡人空窍'));
+    if (imm) {
+      add('名称', form.apertureName);
+      add('地灵', form.landSpirit);
+      add('光阴流速', form.timeFlow);
+      add('下次灾劫', form.nextCalamity);
+      add('天地二气', form.heavenEarthQi);
+    }
     add('概况', form.apertureSummary || (imm ? '自拟仙窍，灵气与时间流速按设定运作' : '凡人空窍'));
     add('真元余量', imm ? '仙窍饱满（无限续航凡蛊）' : '十成（100%）');
     if (imm && cleanLine(form.immortalEssence)) add('仙元储备', form.immortalEssence);
@@ -335,6 +374,10 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     if (form.production.length) {
       lines.push('福地产出：');
       form.production.forEach((p) => lines.push('  — ' + [p.name, p.cycle, p.state].map(cleanLine).filter(Boolean).join('｜')));
+    }
+    if (form.clones.length) {
+      lines.push('分身：');
+      form.clones.forEach((cl) => lines.push('  — ' + [cl.name, cl.rank, cl.dao, cl.role, cl.location].map(cleanLine).filter(Boolean).join('｜')));
     }
     lines.push('资源：');
     add('元石', form.stones || '0');
@@ -359,6 +402,14 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
       form.kmCommissions.forEach((c) => {
         lines.push('  — ' + [`方向：${c.direction}`, `核心蛊：${c.cores.join('、')}`, c.note ? `构想：${c.note}` : ''].filter(Boolean).join('｜'));
       });
+    }
+    if (form.wisdomHaloOn) {
+      lines.push('系统：');
+      add('智慧光晕', '启用');
+      add('智慧光晕风格', form.wisdomHaloStyle || '大贤者');
+      if (form.wisdomHaloStyle === '自定义风格' && cleanLine(form.wisdomHaloCustom)) {
+        add('智慧光晕自定义', form.wisdomHaloCustom);
+      }
     }
     lines.push('任务：');
     add('当前任务', form.goal);
@@ -401,8 +452,19 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     b.type = 'button';
     b.addEventListener('click', () => {
       form.line = id;
-      if (id === '方源线') applyStageDefaults(form.stageCode, true);
-      else if (form.name === '方源') applyOriginalPreset();
+      if (id === '方源线') {
+        if (form.stageCode === CUSTOM_ERA_CODE) form.stageCode = '05_卷2中·商家城数年';
+        applyStageDefaults(form.stageCode, true);
+      } else {
+        if (form.name === '方源') applyOriginalPreset();
+        if (id === '沙盒线') {
+          form.stageCode = CUSTOM_ERA_CODE;
+          if (!cleanLine(form.year) || (/^方源/.test(cleanLine(form.year)) && !/出生前|降世前/.test(cleanLine(form.year)))) {
+            form.year = '方源出生前 300 年';
+          }
+        }
+      }
+      rebuildStageOptions();
       syncAllUI();
     });
     routeBtns.set(id, b);
@@ -442,8 +504,8 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   megaVeil.addEventListener('click', () => setMega(false));
 
   [
-    { title: '创角速查图鉴（点开可直接加蛊入窍）', big: true, items: [['chars', '原著角色志', '589 位 · 查出身与时间线'], ['immortal', '仙蛊图鉴', '231 只六至九转仙蛊'], ['mortal', '凡蛊图鉴', '491 只一至五转凡蛊']] },
-    { title: '杀招与外挂参考', big: false, items: [['kills', '杀招配方库', '395 记 · 核对核心蛊'], ['world', '五域设定库', '83 篇 · 查流派与仙窍'], ['fanon', '二创外挂图鉴', '220 项可选蛊与杀招']] },
+    { title: '创角速查图鉴（点开可直接加蛊入窍）', big: true, items: [['chars', '原著角色志', '597 位 · 查出身与时间线'], ['immortal', '仙蛊图鉴', '242 只六至九转仙蛊'], ['mortal', '凡蛊图鉴', '490 只一至五转凡蛊']] },
+    { title: '杀招与外挂参考', big: false, items: [['kills', '杀招配方库', '503 记 · 核对核心蛊'], ['world', '五域设定库', '87 篇 · 查流派与仙窍'], ['fanon', '二创外挂图鉴', '220 项可选蛊与杀招']] },
   ].forEach((col) => {
     const box = el('div');
     box.appendChild(el('p', 'gz-mega-title', col.title));
@@ -552,7 +614,24 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     return wrap;
   }
 
-  addField(fGrid, 'stageCode', '开局剧情阶段（18 阶段自动路由）', { type: 'select', options: stages.map((s) => ({ value: s.code, label: `${s.code}（${s.realm}·${s.subrealm}）` })), full: true, required: true });
+  addField(fGrid, 'stageCode', '开局剧情阶段 / 自定义纪元（自动路由）', { type: 'select', options: stages.map((s) => ({ value: s.code, label: `${s.code}（${s.realm}·${s.subrealm}）` })), full: true, required: true });
+  const eraWrap = addField(fGrid, 'year', '开局年份 / 纪年（沙盒与原创线可自主设在方源出生前）', { full: true, placeholder: '例如：方源出生前 300 年 / 三王时代 / 太古时期 / 方源约18岁' });
+  const eraPresetBar = el('div', 'gz-cr-chip-list');
+  eraPresetBar.style.marginTop = '4px';
+  ERA_PRESETS.forEach(([lbl, val]) => {
+    const pb = el('button', 'gz-gu-check-pill', lbl);
+    pb.type = 'button';
+    pb.addEventListener('click', () => {
+      if (form.line === '方源线') form.line = '沙盒线';
+      form.stageCode = CUSTOM_ERA_CODE;
+      form.year = val;
+      rebuildStageOptions();
+      syncAllUI();
+      toast(`已锁定历史纪年：${val}（方源与原著十八阶段自动静默）`);
+    });
+    eraPresetBar.appendChild(pb);
+  });
+  eraWrap.appendChild(eraPresetBar);
   addField(fGrid, 'name', '姓名', { required: true, placeholder: '例如：方源 / 沈砚' });
   addField(fGrid, 'alias', '化名 / 称号', { placeholder: '如：黑土、常山阴（选填）' });
   addField(fGrid, 'gender', '性别', { type: 'select', options: GENDERS });
@@ -594,10 +673,15 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
 
   const immBox = el('div', 'gz-cr-subsec');
   const immGrid = el('div', 'gz-cr-form-grid');
+  addField(immGrid, 'apertureName', '福地 / 洞天名号', { placeholder: '如：狐仙福地 / 琅琊福地 / 苍玄洞天' });
   addField(immGrid, 'apertureType', '仙窍 / 福地品阶', { type: 'select', options: APERTURE_TYPES });
+  addField(immGrid, 'landSpirit', '地灵 / 天灵', { placeholder: '如：小狐仙·认主活跃 / 暂无地灵' });
+  addField(immGrid, 'timeFlow', '光阴流速', { placeholder: '如：1:5 / 1:18 / 1:36' });
+  addField(immGrid, 'nextCalamity', '下次灾劫预警', { placeholder: '如：距第二次地灾约 6 个月' });
+  addField(immGrid, 'heavenEarthQi', '天地二气状态', { placeholder: '如：充沛稳固 / 略显稀薄' });
   addField(immGrid, 'immortalStones', '起手仙元石', { placeholder: '如：50' });
   addField(immGrid, 'immortalEssence', '仙元储备', { placeholder: '如：青提仙元 20 颗 / 红枣仙元 15 颗' });
-  addField(immGrid, 'apertureSummary', '仙窍名称与概况', { placeholder: '如：狐仙福地 · 时间流速 1:5 · 五色山峦' });
+  addField(immGrid, 'apertureSummary', '仙窍地貌与概况', { full: true, placeholder: '如：五色山峦环抱，荡魂山立于北麓，地气平稳' });
   immBox.appendChild(immGrid);
 
   // 道痕增删
@@ -651,7 +735,95 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   prodRow.appendChild(prodIn); prodRow.appendChild(prodCyc); prodRow.appendChild(prodAdd);
   immBox.appendChild(prodHead); immBox.appendChild(prodTags); immBox.appendChild(prodRow);
 
+  // 分身增删（六转以上/方源线后期可选）
+  const clHead = el('div', 'gz-cr-label', '开局分身（选填 · 升仙后可自拟或一键添方源分身）');
+  const clPresetBar = el('div', 'gz-cr-chip-list');
+  [
+    ['梦求真', '七转', '梦道', '纯梦求真体分身', '东海'],
+    ['气海老祖', '八转', '气道', '东海气道第一散仙', '东海'],
+    ['吴帅', '八转', '奴道·龙人', '两天联盟盟主', '东海龙宫'],
+    ['何春秋', '七转', '宙道', '光阴宙道分身', '光阴支流'],
+    ['战部渡', '七转', '变化道', '兽灾洞天少年', '太古白天'],
+    ['房睇长', '七转', '智道', '西漠房家客卿', '西漠'],
+  ].forEach(([nm, rk, dao, role, loc]) => {
+    const b = el('button', 'gz-gu-check-pill', `＋ ${nm}`); b.type = 'button';
+    b.addEventListener('click', () => {
+      if (!form.clones.some((x) => x.name === nm)) {
+        form.clones.push({ name: nm, rank: rk, dao, role, location: loc });
+        renderImmortalLists(); refreshPreview();
+        toast(`已添加开局分身：${nm}`);
+      }
+    });
+    clPresetBar.appendChild(b);
+  });
+  const clTags = el('div', 'gz-cr-chip-list');
+  const clRow = el('div', 'gz-cr-mini-row');
+  const clNameIn = el('input', 'gz-cr-input-rect'); clNameIn.placeholder = '自拟分身名';
+  const clMetaIn = el('input', 'gz-cr-input-rect'); clMetaIn.placeholder = '修为与流派（如：六转剑道）';
+  const clAddBtn = el('button', 'gz-btn is-black', '＋ 加分身'); clAddBtn.type = 'button';
+  clAddBtn.addEventListener('click', () => {
+    const nm = cleanLine(clNameIn.value);
+    if (!nm) { toast('请输入分身名称', true); return; }
+    form.clones.push({ name: nm, rank: cleanLine(clMetaIn.value) || '六转', dao: '自拟', role: '分魂化身', location: form.region || '仙窍' });
+    clNameIn.value = ''; clMetaIn.value = '';
+    renderImmortalLists(); refreshPreview();
+  });
+  clRow.appendChild(clNameIn); clRow.appendChild(clMetaIn); clRow.appendChild(clAddBtn);
+  immBox.appendChild(clHead); immBox.appendChild(clPresetBar); immBox.appendChild(clTags); immBox.appendChild(clRow);
+
   formCard.appendChild(immBox);
+
+  // ── ✨ 开局预设：无限智慧光晕（可选，入局后也能随时在控制面板开关与换风格） ──
+  const haloBar = el('div', 'gz-cr-subsec-head');
+  const haloLbl = el('strong', '', '无限智慧光晕');
+  haloLbl.style.fontSize = '13px';
+  const haloToggleBtn = el('button', 'gz-btn', '当前关闭 · 点此开启');
+  haloToggleBtn.type = 'button';
+  haloToggleBtn.style.minHeight = '28px';
+  haloToggleBtn.addEventListener('click', () => {
+    form.wisdomHaloOn = !form.wisdomHaloOn;
+    syncHaloUI();
+    refreshPreview();
+  });
+  haloBar.appendChild(haloLbl);
+  haloBar.appendChild(haloToggleBtn);
+  formCard.appendChild(haloBar);
+
+  const haloBox = el('div', 'gz-cr-subsec');
+  const haloGrid = el('div', 'gz-cr-form-grid');
+  const haloStyleWrap = el('label', 'gz-cr-field');
+  haloStyleWrap.appendChild(el('span', 'gz-cr-label', '光晕推演风格'));
+  const haloStyleSel = el('select', 'gz-cr-select');
+  populateSelect(haloStyleSel, HALO_STYLES);
+  haloStyleSel.addEventListener('change', () => {
+    form.wisdomHaloStyle = haloStyleSel.value;
+    syncHaloUI();
+    refreshPreview();
+  });
+  haloStyleWrap.appendChild(haloStyleSel);
+  haloGrid.appendChild(haloStyleWrap);
+
+  const haloCustomWrap = el('label', 'gz-cr-field');
+  haloCustomWrap.appendChild(el('span', 'gz-cr-label', '自定义口吻说明（选“自定义风格”生效）'));
+  const haloCustomIn = el('input', 'gz-cr-input-rect');
+  haloCustomIn.placeholder = '如：冷峻的古籍批注体，每次先判胜率再给三策';
+  haloCustomIn.addEventListener('input', () => { form.wisdomHaloCustom = haloCustomIn.value; refreshPreview(); });
+  haloCustomWrap.appendChild(haloCustomIn);
+  haloGrid.appendChild(haloCustomWrap);
+  haloBox.appendChild(haloGrid);
+  haloBox.appendChild(el('div', 'gz-sub', '仅在你在正文中主动向智慧光晕提问时输出推演卡片，只依据当前已知情报给出最优解与盲区提示；关闭时 0 Token 消耗。'));
+  formCard.appendChild(haloBox);
+
+  function syncHaloUI() {
+    haloBox.hidden = !form.wisdomHaloOn;
+    haloToggleBtn.textContent = form.wisdomHaloOn ? `已开启 · ${form.wisdomHaloStyle}` : '当前关闭 · 点此开启';
+    haloToggleBtn.className = form.wisdomHaloOn ? 'gz-btn is-red' : 'gz-btn';
+    haloStyleSel.value = form.wisdomHaloStyle;
+    haloCustomIn.value = form.wisdomHaloCustom;
+    haloCustomWrap.hidden = form.wisdomHaloStyle !== '自定义风格';
+  }
+  syncHaloUI();
+
   leftCol.appendChild(formCard);
 
   function renderImmortalLists() {
@@ -670,6 +842,7 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     drawList(daoTags, form.daoMarks, (d) => `${d.dao} · ${d.count}`);
     drawList(houseTags, form.guHouses, (h) => `${h.name}（${h.turn}）`);
     drawList(prodTags, form.production, (p) => `${p.name} · ${p.cycle}`);
+    drawList(clTags, form.clones, (c) => `${c.name}（${[c.rank, c.dao].filter(Boolean).join('·')}）`);
   }
 
   function syncImmortalVisibility() {
@@ -769,7 +942,7 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   async function runGuBasedMatch() {
     if (!form.gus.length) { toast('请先在上方添加至少 1 只持有蛊虫', true); return; }
     matchWrap.hidden = false;
-    matchStatus.textContent = '正在扫描 395 记原著杀招与 220 项二创外挂配方…';
+    matchStatus.textContent = '正在扫描 503 记原著杀招与 220 项二创外挂配方…';
     matchList.replaceChildren();
     try {
       if (!kmLibCache) {
@@ -1015,8 +1188,12 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   function rebuildStageOptions() {
     const sel = inputs.stageCode;
     if (!sel) return;
-    populateSelect(sel, stages.map((s) => ({ value: s.code, label: `${s.code}（${s.realm}${s.subrealm ? '·' + s.subrealm : ''}）` })));
-    sel.value = form.stageCode;
+    const opts = stages.map((s) => ({ value: s.code, label: `${s.code}（${s.realm}${s.subrealm ? '·' + s.subrealm : ''}）` }));
+    if (form.line !== '方源线') {
+      opts.unshift({ value: CUSTOM_ERA_CODE, label: '00_沙盒自定义纪元（自由设定方源出生前 / 独立年代）' });
+    }
+    populateSelect(sel, opts);
+    sel.value = opts.some((o) => o.value === form.stageCode) ? form.stageCode : opts[0].value;
   }
 
   function syncAllUI() {
@@ -1024,7 +1201,15 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     heroTitle.textContent = rMeta[1];
     heroDesc.textContent = rMeta[2];
     routeBtns.forEach((b, id) => b.classList.toggle('is-active', id === form.line));
+    eraPresetBar.hidden = form.line === '方源线';
+    if (inputs.constitution && form.constitution && !Array.from(inputs.constitution.options).some((o) => o.value === form.constitution)) {
+      const opt = document.createElement('option');
+      opt.value = form.constitution;
+      opt.textContent = form.constitution;
+      inputs.constitution.appendChild(opt);
+    }
     syncImmortalVisibility();
+    syncHaloUI();
     Object.entries(inputs).forEach(([k, ctrl]) => {
       if (form[k] !== undefined && ctrl.value !== String(form[k])) ctrl.value = String(form[k]);
     });

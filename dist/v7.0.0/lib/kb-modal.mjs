@@ -7,6 +7,7 @@
  */
 
 const TIMEOUT_MS = 8000;
+const KB_CACHE_REV = '7.1.0-p72';
 const CATS = [
   ['chars', '角色志（横向叙事）', 'knowledge/chars.json'],
   ['immortal', '仙蛊图鉴', 'knowledge/immortal_gu.json'],
@@ -45,8 +46,9 @@ export function ensureStylesheetInDoc(baseUrl, doc) {
 async function fetchJsonWithTimeout(url, timeoutMs = TIMEOUT_MS) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const sep = url.includes('?') ? '&' : '?';
   try {
-    const res = await fetch(url, { signal: ctrl.signal, cache: 'force-cache' });
+    const res = await fetch(`${url}${sep}rev=${KB_CACHE_REV}`, { signal: ctrl.signal, cache: 'default' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return await res.json();
   } finally {
@@ -81,6 +83,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   const cache = new Map();
   let curCat = 'chars';
   let curCharId = '方源';
+  let curGalleryIdx = 0;
   let charP = 0;
   let charTarget = 0;
   let rafId = 0;
@@ -89,7 +92,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   let activePickCb = onPickItem;
 
   const bg = el('dialog', 'gz-kb-bg');
-  bg.dataset.gzVer = '7.0.3';
+  bg.dataset.gzVer = '7.1.0';
   bg.setAttribute('aria-modal', 'true');
   bg.setAttribute('aria-label', '蛊真人远程知识库');
 
@@ -104,7 +107,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   hLeft.appendChild(el('span', 'gz-red-dot'));
   const titleEl = el('strong', 'gz-kb-title', '远程知识库 · iOS 液体玻璃视窗');
   hLeft.appendChild(titleEl);
-  hLeft.appendChild(el('span', 'gz-sub', 'v7.0.3 双端静态分片托管'));
+  hLeft.appendChild(el('span', 'gz-sub', 'v7.1.0 双端静态分片托管'));
   const closeBtn = el('button', 'gz-btn', '关闭');
   closeBtn.type = 'button';
   closeBtn.style.minHeight = '30px';
@@ -127,6 +130,213 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   dialog.appendChild(tools);
   dialog.appendChild(body);
   bg.appendChild(dialog);
+
+  // ── 词条全文弹窗（挂于同一 Top Layer <dialog> 顶层，桌面与手机均 100% 完整展开不裁切） ──
+  const detailVeil = el('div', 'gz-kb-detail-veil');
+  detailVeil.hidden = true;
+  const detailSheet = el('div', 'gz-kb-detail-sheet');
+  detailSheet.setAttribute('role', 'dialog');
+  detailSheet.setAttribute('aria-modal', 'true');
+  detailSheet.setAttribute('aria-label', '词条全文详情');
+
+  const dHead = el('div', 'gz-kb-detail-head');
+  const dHeadL = el('div', 'gz-kb-detail-titlebox');
+  const dCatLbl = el('span', 'gz-kb-detail-cat', '');
+  const dTitle = el('h3', 'gz-kb-detail-title', '');
+  const dTag = el('span', 'gz-pill-tag', '');
+  dHeadL.appendChild(dCatLbl);
+  dHeadL.appendChild(dTitle);
+  dHeadL.appendChild(dTag);
+
+  const dCloseBtn = el('button', 'gz-btn is-black', '返回列表');
+  dCloseBtn.type = 'button';
+  dCloseBtn.style.minHeight = '30px';
+  dCloseBtn.style.flex = '0 0 auto';
+  dHead.appendChild(dHeadL);
+  dHead.appendChild(dCloseBtn);
+
+  const dBody = el('div', 'gz-kb-detail-body');
+
+  const dFoot = el('div', 'gz-kb-detail-foot');
+  const dNavGroup = el('div', 'gz-kb-detail-actions');
+  const dPrevBtn = el('button', 'gz-btn', '← 上一条'); dPrevBtn.type = 'button'; dPrevBtn.style.minHeight = '30px';
+  const dNextBtn = el('button', 'gz-btn', '下一条 →'); dNextBtn.type = 'button'; dNextBtn.style.minHeight = '30px';
+  dNavGroup.appendChild(dPrevBtn);
+  dNavGroup.appendChild(dNextBtn);
+
+  const dActGroup = el('div', 'gz-kb-detail-actions');
+  const dCopyBtn = el('button', 'gz-btn', '复制全文'); dCopyBtn.type = 'button'; dCopyBtn.style.minHeight = '30px';
+  const dPickBtn = el('button', 'gz-btn is-red', '＋ 加入空窍'); dPickBtn.type = 'button'; dPickBtn.style.minHeight = '30px'; dPickBtn.hidden = true;
+  dActGroup.appendChild(dCopyBtn);
+  dActGroup.appendChild(dPickBtn);
+  dFoot.appendChild(dNavGroup);
+  dFoot.appendChild(dActGroup);
+
+  detailSheet.appendChild(dHead);
+  detailSheet.appendChild(dBody);
+  detailSheet.appendChild(dFoot);
+  detailVeil.appendChild(detailSheet);
+  bg.appendChild(detailVeil);
+
+  let detailState = null; // { kind: 'item'|'char', list, idx, copyText }
+
+  function appendFormattedText(parent, rawText) {
+    const text = String(rawText || '').replace(/\r\n?/g, '\n').trim();
+    if (!text) {
+      parent.appendChild(el('p', 'gz-kb-detail-p', '暂无详细正文。'));
+      return;
+    }
+    // 在独立句段和【小节标】处优雅分段，保留 100% 原始完整文字
+    const normalized = text.replace(/\s+(?=【[^】]{1,16}】)/g, '\n\n');
+    const blocks = normalized.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    blocks.forEach((blk) => {
+      const p = el('p', 'gz-kb-detail-p');
+      const re = /(【[^】]{1,20}】)/g;
+      let cursor = 0;
+      let m;
+      while ((m = re.exec(blk)) !== null) {
+        if (m.index > cursor) p.appendChild(doc.createTextNode(blk.slice(cursor, m.index)));
+        const strong = el('strong', 'gz-kb-detail-sec', m[1]);
+        p.appendChild(strong);
+        cursor = m.index + m[0].length;
+      }
+      if (cursor < blk.length) p.appendChild(doc.createTextNode(blk.slice(cursor)));
+      parent.appendChild(p);
+    });
+  }
+
+  function closeDetail() {
+    detailState = null;
+    detailVeil.classList.remove('is-open');
+    detailVeil.hidden = true;
+  }
+
+  function renderDetailView() {
+    if (!detailState) return;
+    const { kind, list, idx } = detailState;
+    const catSpec = CATS.find((c) => c[0] === curCat) || CATS[0];
+    dBody.replaceChildren();
+    dBody.scrollTop = 0;
+    dCopyBtn.textContent = '复制全文';
+
+    dPrevBtn.disabled = !list || idx <= 0;
+    dNextBtn.disabled = !list || idx >= list.length - 1;
+
+    if (kind === 'char') {
+      const c = list[idx];
+      dCatLbl.textContent = `${catSpec[1]} · 人物全档 (${idx + 1}/${list.length})`;
+      dTitle.textContent = c.name || '未命名人物';
+      const metaTag = [c.alias, c.rank].filter(Boolean).join(' · ');
+      dTag.textContent = metaTag;
+      dTag.hidden = !metaTag;
+      dTag.className = 'gz-pill-tag';
+      dPickBtn.hidden = true;
+
+      const copyParts = [`【${c.name}】${metaTag ? '（' + metaTag + '）' : ''}`];
+      const gallery = Array.isArray(c.gallery) && c.gallery.length ? c.gallery : (c.img ? [{ label: c.name, group: '立绘', img: c.img, note: metaTag }] : []);
+      if (gallery.length) {
+        const gIdx = Math.min(gallery.length - 1, Math.max(0, curGalleryIdx));
+        const gWrap = el('div', 'gz-kb-detail-gallery');
+        const gImgBox = el('div', 'gz-kb-detail-artbox');
+        const gImg = el('img', 'gz-kb-detail-art');
+        const toSrc = (u) => (u.startsWith('http') || u.startsWith('data:') ? u : (base + u));
+        gImg.src = toSrc(gallery[gIdx].img);
+        gImg.alt = `${c.name} · ${gallery[gIdx].label}`;
+        const gCap = el('div', 'gz-kb-detail-artcap', [gallery[gIdx].label, gallery[gIdx].note].filter(Boolean).join(' — '));
+        gImgBox.appendChild(gImg);
+        gImgBox.appendChild(gCap);
+        gWrap.appendChild(gImgBox);
+        if (gallery.length > 1) {
+          const gPills = el('div', 'gz-kb-detail-gpills');
+          gallery.forEach((gv, gi) => {
+            const pb = el('button', 'gz-gu-check-pill' + (gi === gIdx ? ' is-picked' : ''), gv.label);
+            pb.type = 'button';
+            pb.addEventListener('click', () => {
+              curGalleryIdx = gi;
+              gImg.src = toSrc(gv.img);
+              gImg.alt = `${c.name} · ${gv.label}`;
+              gCap.textContent = [gv.label, gv.note].filter(Boolean).join(' — ');
+              Array.from(gPills.children).forEach((btn, bi) => btn.classList.toggle('is-picked', bi === gi));
+            });
+            gPills.appendChild(pb);
+          });
+          gWrap.appendChild(gPills);
+        }
+        dBody.appendChild(gWrap);
+      }
+      (c.chapters || []).forEach((ch) => {
+        const sec = el('section', 'gz-kb-detail-chap');
+        const chHead = el('div', 'gz-kb-detail-chap-head');
+        chHead.appendChild(el('span', 'gz-red-dot'));
+        chHead.appendChild(el('strong', '', [ch.no, ch.title].filter(Boolean).join(' · ')));
+        if (ch.foot) chHead.appendChild(el('span', 'gz-sub', ch.foot));
+        sec.appendChild(chHead);
+        appendFormattedText(sec, ch.body);
+        dBody.appendChild(sec);
+        copyParts.push(`${[ch.no, ch.title].filter(Boolean).join(' · ')}\n${ch.body || ''}`);
+      });
+      if (Array.isArray(c.keys) && c.keys.length) {
+        const kwWrap = el('div', 'gz-kb-detail-kws');
+        kwWrap.appendChild(el('span', 'gz-sub', '触发词：'));
+        c.keys.forEach((kw) => kwWrap.appendChild(el('span', 'gz-pill-tag', kw)));
+        dBody.appendChild(kwWrap);
+      }
+      detailState.copyText = copyParts.join('\n\n');
+    } else {
+      const it = list[idx];
+      dCatLbl.textContent = `${catSpec[1]} · 全文展开 (${idx + 1}/${list.length})`;
+      dTitle.textContent = it.t || '未命名词条';
+      dTag.textContent = it.tag || '';
+      dTag.hidden = !it.tag;
+      dTag.className = 'gz-pill-tag' + (curCat === 'fanon' ? ' is-red' : '');
+
+      appendFormattedText(dBody, it.b || '');
+
+      if (Array.isArray(it.k) && it.k.length) {
+        const kwWrap = el('div', 'gz-kb-detail-kws');
+        kwWrap.appendChild(el('span', 'gz-sub', '检索关键词：'));
+        it.k.forEach((kw) => kwWrap.appendChild(el('span', 'gz-pill-tag', kw)));
+        dBody.appendChild(kwWrap);
+      }
+
+      const canPick = typeof activePickCb === 'function' && ['immortal', 'mortal', 'kills', 'fanon'].includes(curCat);
+      dPickBtn.hidden = !canPick;
+      if (canPick) {
+        dPickBtn.textContent = curCat === 'kills' ? '＋ 录为杀招' : '＋ 加入空窍';
+      }
+      detailState.copyText = `${it.t}${it.tag ? '（' + it.tag + '）' : ''}\n${it.b || ''}`;
+    }
+  }
+
+  function openDetail(kind, list, idx) {
+    if (!Array.isArray(list) || !list[idx]) return;
+    detailState = { kind, list, idx, copyText: '' };
+    detailVeil.hidden = false;
+    renderDetailView();
+    topWin.requestAnimationFrame(() => detailVeil.classList.add('is-open'));
+  }
+
+  dCloseBtn.addEventListener('click', closeDetail);
+  detailVeil.addEventListener('click', (e) => { if (e.target === detailVeil) closeDetail(); });
+  dPrevBtn.addEventListener('click', () => {
+    if (detailState && detailState.idx > 0) { detailState.idx -= 1; renderDetailView(); }
+  });
+  dNextBtn.addEventListener('click', () => {
+    if (detailState && detailState.idx < detailState.list.length - 1) { detailState.idx += 1; renderDetailView(); }
+  });
+  dCopyBtn.addEventListener('click', () => {
+    if (!detailState || !detailState.copyText) return;
+    const nav = topWin.navigator || navigator;
+    if (nav && nav.clipboard && nav.clipboard.writeText) {
+      nav.clipboard.writeText(detailState.copyText).then(() => { dCopyBtn.textContent = '已复制全文 ✓'; }, () => { dCopyBtn.textContent = '复制受限'; });
+    }
+  });
+  dPickBtn.addEventListener('click', () => {
+    if (!detailState || detailState.kind !== 'item' || typeof activePickCb !== 'function') return;
+    activePickCb(curCat, detailState.list[detailState.idx]);
+    dPickBtn.textContent = '✓ 已加入';
+  });
+
   hostRoot.appendChild(bg);
 
   let syncTimer = 0;
@@ -209,6 +419,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   }
 
   function close() {
+    closeDetail();
     bg.classList.remove('is-open');
     bg.style.removeProperty('display');
     unbindViewportSync();
@@ -218,10 +429,22 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
   }
   closeBtn.addEventListener('click', close);
   bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
-  bg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  bg.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    if (detailState) closeDetail();
+    else close();
+  });
 
   function onDocKey(e) {
-    if (e.key === 'Escape' && bg.classList.contains('is-open')) close();
+    if (!bg.classList.contains('is-open')) return;
+    if (e.key === 'Escape') {
+      if (detailState) { e.stopPropagation(); closeDetail(); }
+      else close();
+    } else if (detailState && e.key === 'ArrowLeft' && detailState.idx > 0) {
+      detailState.idx -= 1; renderDetailView();
+    } else if (detailState && e.key === 'ArrowRight' && detailState.idx < detailState.list.length - 1) {
+      detailState.idx += 1; renderDetailView();
+    }
   }
   doc.addEventListener('keydown', onDocKey);
 
@@ -293,16 +516,63 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
       b.type = 'button';
       b.style.minHeight = '28px';
       b.style.padding = '2px 11px';
-      b.addEventListener('click', () => { curCharId = c.id; charP = 0; charTarget = 0; renderCurrent(list); });
+      b.addEventListener('click', () => { curCharId = c.id; curGalleryIdx = 0; charP = 0; charTarget = 0; renderCurrent(list); });
       picks.appendChild(b);
     });
     strip.appendChild(picks);
-    strip.appendChild(el('span', 'gz-sub', `共匹配 ${filtered.length} 位 · 滚轮向左收拢展开叙事`));
+    const stripRight = el('div');
+    stripRight.style.display = 'flex'; stripRight.style.alignItems = 'center'; stripRight.style.gap = '8px'; stripRight.style.flexWrap = 'wrap';
+    stripRight.appendChild(el('span', 'gz-sub', `共匹配 ${filtered.length} 位 · 滚轮收拢或点卡片弹窗看全文`));
+    const fullCharBtn = el('button', 'gz-btn', '弹窗看全档 ⤢');
+    fullCharBtn.type = 'button'; fullCharBtn.style.minHeight = '26px'; fullCharBtn.style.padding = '2px 10px'; fullCharBtn.style.fontSize = '11.5px';
+    const activeIdx = filtered.indexOf(active);
+    fullCharBtn.addEventListener('click', () => openDetail('char', filtered, activeIdx >= 0 ? activeIdx : 0));
+    stripRight.appendChild(fullCharBtn);
+    strip.appendChild(stripRight);
     body.appendChild(strip);
+
+    // 若角色有多阶段 / 分身立绘画廊（如方源 8 阶段 + 7 分身、白凝冰 3 阶段、黑楼兰/方正/龙公/琅琊地灵等），渲染切换胶囊条
+    const gallery = Array.isArray(active.gallery) && active.gallery.length ? active.gallery : null;
+    if (gallery && curGalleryIdx >= gallery.length) curGalleryIdx = 0;
+    const activeVariant = gallery ? gallery[curGalleryIdx] : null;
+    const resolvedImgPath = (activeVariant && activeVariant.img) || active.img || '';
+
+    if (gallery && gallery.length > 1) {
+      const gBar = el('div', 'gz-char-gallery-bar');
+      const groups = [];
+      const groupMap = new Map();
+      gallery.forEach((gv, gi) => {
+        const gName = gv.group || '阶段 / 形态';
+        if (!groupMap.has(gName)) {
+          const arr = [];
+          groupMap.set(gName, arr);
+          groups.push([gName, arr]);
+        }
+        groupMap.get(gName).push({ gv, gi });
+      });
+      groups.forEach(([gName, items]) => {
+        const row = el('div', 'gz-char-gallery-row');
+        row.appendChild(el('span', 'gz-char-gallery-lbl', gName));
+        const pills = el('div', 'gz-char-gallery-pills');
+        items.forEach(({ gv, gi }) => {
+          const pb = el('button', 'gz-gu-check-pill' + (gi === curGalleryIdx ? ' is-picked' : ''), gv.label);
+          pb.type = 'button';
+          pb.title = gv.note || gv.label;
+          pb.addEventListener('click', () => {
+            curGalleryIdx = gi;
+            renderCurrent(list);
+          });
+          pills.appendChild(pb);
+        });
+        row.appendChild(pills);
+        gBar.appendChild(row);
+      });
+      body.appendChild(gBar);
+    }
 
     const stage = el('div', 'gz-char-stage');
     const photoPane = el('div', 'gz-char-photo');
-    const hasImg = Boolean(active.img);
+    const hasImg = Boolean(resolvedImgPath);
 
     function switchToBlank() {
       photoPane.classList.add('is-blank');
@@ -316,8 +586,10 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
 
     if (hasImg) {
       const img = el('img');
-      img.src = active.img.startsWith('http') || active.img.startsWith('data:') ? active.img : (base + active.img);
-      img.alt = active.name + '肖像';
+      img.src = resolvedImgPath.startsWith('http') || resolvedImgPath.startsWith('data:') ? resolvedImgPath : (base + resolvedImgPath);
+      img.alt = active.name + (activeVariant ? ' · ' + activeVariant.label : '') + '肖像';
+      img.style.cursor = 'zoom-in';
+      img.addEventListener('click', () => openDetail('char', filtered, activeIdx >= 0 ? activeIdx : 0));
       img.addEventListener('error', () => { img.remove(); const g = photoPane.querySelector('.gz-char-grad'); if (g) g.remove(); switchToBlank(); }, { once: true });
       photoPane.appendChild(img);
       photoPane.appendChild(el('div', 'gz-char-grad'));
@@ -327,7 +599,10 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
 
     const cap = el('div', 'gz-char-cap');
     cap.appendChild(el('h3', '', active.name));
-    cap.appendChild(el('div', 'gz-char-meta', [active.alias, active.rank].filter(Boolean).join(' · ')));
+    const subMeta = activeVariant
+      ? [activeVariant.label, activeVariant.note].filter(Boolean).join(' · ')
+      : [active.alias, active.rank].filter(Boolean).join(' · ');
+    cap.appendChild(el('div', 'gz-char-meta', subMeta));
     photoPane.appendChild(cap);
 
     const wheelBtn = el('button', 'gz-char-wheel-btn');
@@ -340,14 +615,23 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
     const storyVp = el('div', 'gz-char-story-vp');
     const storyRail = el('div', 'gz-char-rail');
     (active.chapters || []).forEach((ch) => {
-      const card = el('article', 'gz-chap-card');
+      const card = el('article', 'gz-chap-card is-clickable');
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `展开「${active.name}」完整人物档案`);
       const no = el('div', 'gz-chap-no');
       no.appendChild(el('span', 'gz-red-dot'));
       no.appendChild(el('span', '', ch.no || ''));
       card.appendChild(no);
       card.appendChild(el('h4', '', ch.title || ''));
       card.appendChild(el('p', '', ch.body || ''));
-      card.appendChild(el('div', 'gz-chap-foot', ch.foot || ''));
+      const foot = el('div', 'gz-chap-foot');
+      foot.style.display = 'flex'; foot.style.justifyContent = 'space-between'; foot.style.alignItems = 'center';
+      foot.appendChild(el('span', '', ch.foot || ''));
+      foot.appendChild(el('span', 'gz-kb-more-cue', '点击看全文 ⤢'));
+      card.appendChild(foot);
+      card.addEventListener('click', () => openDetail('char', filtered, activeIdx >= 0 ? activeIdx : 0));
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail('char', filtered, activeIdx >= 0 ? activeIdx : 0); } });
       storyRail.appendChild(card);
     });
     storyVp.appendChild(storyRail);
@@ -430,38 +714,61 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
         || (it.tag || '').toLowerCase().includes(q)
         || (it.k || []).some((k) => k.toLowerCase().includes(q));
     });
-    body.appendChild(el('div', 'gz-sub', `当前分类共收录 ${list.length} 条，命中 ${filtered.length} 条`));
+    body.appendChild(el('div', 'gz-sub', `当前分类共收录 ${list.length} 条，命中 ${filtered.length} 条 · 点击任意词条弹窗展开完整全文`));
     if (!filtered.length) {
       body.appendChild(el('div', 'gz-sub', '暂无匹配词条，可换个关键词重试'));
       return;
     }
     const grid = el('div', 'gz-grid-2');
-    filtered.slice(0, listLimit).forEach((it) => {
-      const card = el('article', 'gz-glass-card');
-      card.style.padding = '15px 18px';
-      const top = el('div');
-      top.style.display = 'flex'; top.style.justifyContent = 'space-between'; top.style.alignItems = 'center'; top.style.gap = '8px';
+    filtered.slice(0, listLimit).forEach((it, idx) => {
+      const card = el('article', 'gz-glass-card gz-kb-card');
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `点击展开「${it.t}」完整内容`);
+      const top = el('div', 'gz-kb-card-top');
       top.appendChild(el('strong', '', it.t));
-      const rightBox = el('div');
-      rightBox.style.display = 'flex'; rightBox.style.alignItems = 'center'; rightBox.style.gap = '6px';
-      rightBox.appendChild(el('span', 'gz-pill-tag' + (curCat === 'fanon' ? ' is-red' : ''), it.tag || ''));
+      const rightBox = el('div', 'gz-kb-card-right');
+      if (it.tag) rightBox.appendChild(el('span', 'gz-pill-tag' + (curCat === 'fanon' ? ' is-red' : ''), it.tag));
       if (typeof activePickCb === 'function' && ['immortal', 'mortal', 'kills', 'fanon'].includes(curCat)) {
         const pickBtn = el('button', 'gz-btn is-black', curCat === 'kills' ? '＋ 录为杀招' : '＋ 加入空窍');
         pickBtn.type = 'button';
         pickBtn.style.minHeight = '26px';
         pickBtn.style.padding = '2px 9px';
         pickBtn.style.fontSize = '11px';
-        pickBtn.addEventListener('click', () => {
+        pickBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           activePickCb(curCat, it);
           pickBtn.textContent = '✓ 已加入';
         });
         rightBox.appendChild(pickBtn);
       }
       top.appendChild(rightBox);
-      const p = el('div', '', it.b);
-      p.style.fontSize = '12.8px'; p.style.color = 'var(--gz-ink-2)'; p.style.lineHeight = '1.72';
+
+      const fullBody = String(it.b || '');
+      const p = el('div', 'gz-kb-card-excerpt', fullBody);
+
+      const foot = el('div', 'gz-kb-card-foot');
+      const lenHint = fullBody.length > 90 ? `全文 ${fullBody.length} 字` : '查看详情';
+      foot.appendChild(el('span', 'gz-sub', lenHint));
+      const expBtn = el('button', 'gz-kb-expand-btn', '展开全文 ⤢');
+      expBtn.type = 'button';
+      expBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openDetail('item', filtered, idx);
+      });
+      foot.appendChild(expBtn);
+
+      card.addEventListener('click', () => openDetail('item', filtered, idx));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openDetail('item', filtered, idx);
+        }
+      });
+
       card.appendChild(top);
       card.appendChild(p);
+      card.appendChild(foot);
       grid.appendChild(card);
     });
     body.appendChild(grid);
@@ -529,7 +836,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
 
   function open(catId = 'chars', triggerEl = null, focusChar = null, pickCb = undefined) {
     if (pickCb !== undefined) activePickCb = pickCb;
-    if (focusChar) { curCharId = focusChar; charP = 0; charTarget = 0; }
+    if (focusChar) { curCharId = focusChar; curGalleryIdx = 0; charP = 0; charTarget = 0; }
     let ox = 50, oy = 50;
     if (triggerEl && typeof triggerEl.getBoundingClientRect === 'function') {
       try {

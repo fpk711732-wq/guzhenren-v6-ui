@@ -1,11 +1,11 @@
 {
-  "version": "6.0.0",
+  "version": "7.1.0",
   "counts": {
-    "chars": 589,
-    "immortal": 231,
-    "mortal": 491,
-    "kills": 395,
-    "world": 83,
+    "chars": 597,
+    "immortal": 242,
+    "mortal": 490,
+    "kills": 503,
+    "world": 87,
     "fanon": 220
   },
   "shards": {

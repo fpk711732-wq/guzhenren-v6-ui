@@ -7,7 +7,7 @@
  */
 import { createKbModal } from './lib/kb-modal.mjs';
 
-const DEFAULT_COUNTS = { chars: 589, immortal: 231, mortal: 491, kills: 395, world: 83, fanon: 220 };
+const DEFAULT_COUNTS = { chars: 597, immortal: 242, mortal: 490, kills: 503, world: 87, fanon: 220 };
 
 const SIX_VOLUMES = [
   { no: '卷一', name: '魔性不改', stages: '01—03 · 青茅山重生与覆灭', note: '一转至三转初阶。春秋蝉沉眠，月光蛊、酒虫与血颅破局，自青茅山杀出南疆。' },
