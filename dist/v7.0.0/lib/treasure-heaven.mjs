@@ -20,13 +20,240 @@ const CHAT_STORAGE_KEY = 'gzr-v7:bht-chats:';
 
 const CAT_LIST = [
   ['all', '全部宝光'],
-  ['feed', '喂养食料'],
+  ['gu', '批量凡蛊'],
   ['material', '仙材奇物'],
-  ['gu', '蛊虫交易'],
-  ['beast', '荒兽与委托'],
+  ['rare', '道具与秘方'],
+  ['feed', '喂养食料'],
+  ['beast', '荒兽与养殖'],
 ];
 
+// 原创线 / 沙盒线专属：宝黄天 · 大千世界（其他 ACG 作品奇物 · 以物换物）
+const MULTIVERSE_STALLS = [
+  {
+    id: 'mv-infinity-gauntlet',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '漫威 MCU',
+    name: '无限手套·矮人王乌鲁锻造胚体',
+    rank: '大千奇物·法则容器（空槽）',
+    dao: '诸天器道',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '七转以上炼道/阵道仙材、仙蛊屋残件，或寿蛊等阶奇珍交换',
+    light: '诸天宝光八丈二尺',
+    lightPct: 96,
+    seller: '诸天游商·尼达维勒神念',
+    persona: '见多识广的异界器匠神念，不稀罕寻常元石，专盯蛊界高转仙材、仙蛊屋构件与稀有炼道传承。',
+    desc: '矮人王以乌鲁神金打造的法则承载手套，本身未镶宝石，入蛊界后可借高阶仙材或道痕晶石嵌合增幅复合杀招（凡体强催易遭反噬）。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-time-stone',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '漫威 MCU',
+    name: '时间宝石·阿戈摩托之眼（封存态）',
+    rank: '大千奇物·异界时间法则结晶',
+    dao: '宙道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '七转以上宙道仙材、宙道仙蛊方，或寿蛊/珍稀仙蛊以物换物',
+    light: '诸天宝光九丈',
+    lightPct: 99,
+    seller: '卡玛泰姬·秘法残影',
+    persona: '克制谨慎、极具原则的异界秘法师神念，极其挑剔交换物，必须拿出真正触及时间/寿元或高转宙道价值的筹码。',
+    desc: '翠绿异界时间奇石，可局部回溯或加速小范围物象时间；落入蛊界后受光阴长河本界法则约束，强行逆转重大因果必遭天意反扑。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-sharingan',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '火影忍者',
+    name: '永恒万花筒写轮眼（秘药封存一对）',
+    rank: '大千血继·瞳术奇物',
+    dao: '魂道/幻道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '六转以上魂道/智道仙材、大宗胆识蛊，或高阶幻道传承交换',
+    light: '诸天宝光七丈四尺',
+    lightPct: 92,
+    seller: '忍界行商·赤瞳神念',
+    persona: '桀骜精明、识货爱抬价，对蛊界壮魂类奇蛊（如胆识蛊）和魂道仙材极有兴趣。',
+    desc: '脱离失明反噬的异界双瞳，擅高速洞察动作破绽、精神幻术与护体虚影；移植需配齐蛊界疗伤/变化道手段兼容肉身。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-hashirama-cells',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '火影忍者',
+    name: '初代火影·柱间细胞原液（三管）',
+    rank: '大千生物奇材·木道生机精华',
+    dao: '木道/变化道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '木道/生机仙材、福地元泉母眼，或寿蛊/珍贵血道秘方换取',
+    light: '诸天宝光六丈八尺',
+    lightPct: 88,
+    seller: '音隐地窟·白蛇神念',
+    persona: '痴迷生命本质与改造之术的异界研究者，看到蛊界血道、木道、变化道奇材便两眼放光。',
+    desc: '生机磅礴到近乎侵蚀宿主的异界活性细胞，可大幅提升肉身自愈与木道亲和；若意志或道痕压制不住，反有肉身木化之险。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-senzu-beans',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '七龙珠',
+    name: '加林塔·仙豆一布袋（七粒）',
+    rank: '大千灵药·瞬愈奇果',
+    dao: '食道/木道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '成批胆识蛊、疗伤奇蛊，或六转木道/食道仙材交换',
+    light: '诸天宝光五丈九尺',
+    lightPct: 84,
+    seller: '云端猫仙·翠豆神念',
+    persona: '惫懒却精明，喜欢拿吃食、灵酒、奇草或福地特产交换，不爱听长篇大论。',
+    desc: '嚼服一粒即可瞬息愈合重创外伤并回满体能气力（不直接补充蛊界真元与仙元，对重度道痕伤效用递减）。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-goro-fruit',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '海贼王',
+    name: '响雷果实·自然系恶魔果实',
+    rank: '大千奇果·雷电元素化本源',
+    dao: '雷道/变化道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '六至七转雷道仙材、雷道仙道杀招玉简，或等价仙蛊方交换',
+    light: '诸天宝光七丈六尺',
+    lightPct: 93,
+    seller: '空岛过客·雷鼓神念',
+    persona: '狂傲张扬，对凡俗金银毫无兴趣，只愿拿能换来雷道大突破或顶级仙材的交易。',
+    desc: '吞服后可令身躯化雷疾行并操控雷霆（相当于天生带一层雷道变化底蕴），但沾染深海海楼石/强水道禁制会浑身脱力。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-hogyoku-zanpakuto',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '死神 BLEACH',
+    name: '斩魄刀浅打·微末崩玉残片',
+    rank: '大千魂器·炼魂演化奇物',
+    dao: '魂道/剑道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '九幽冥魂晶、大宗魂道仙材，或魂道高阶传承换取',
+    light: '诸天宝光七丈九尺',
+    lightPct: 95,
+    seller: '尸魂界商旅·木屐神念',
+    persona: '笑眯眯的圆滑奸商，总能把普通物件夸出花，砍价得直指他急需的魂道材料。',
+    desc: '可随宿主魂魄底蕴孕养成形的异界灵魂兵刃，嵌有一丝未觉醒崩玉残屑，与蛊界魂道、剑道修行相得益彰。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-enkidu-chain',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: 'Fate / 型月',
+    name: '天之锁·巴比伦残链（三丈）',
+    rank: '大千宝具残片·律禁拘束奇物',
+    dao: '律道/禁道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '七转金道/律道仙材、古仙阵基构件，或高转仙蛊方交换',
+    light: '诸天宝光八丈一尺',
+    lightPct: 95,
+    seller: '乌鲁克遗藏·金辉神念',
+    persona: '高傲挑剔，最重格调与珍稀度，寻常货色看都不看一眼，唯有稀世奇珍才肯开价。',
+    desc: '专克高阶存在与道痕浓郁之敌的异界金色锁链，敌方修为道痕越盛、束缚越紧（耗费仙元极巨）。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-philosopher-stone',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '钢之炼金术师',
+    name: '贤者之石·完整绯红结晶',
+    rank: '大千炼道奇物·等价交换增幅核',
+    dao: '炼道/魂道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '毛民炼蛊工坊、高转炼道仙材，或残缺仙蛊方拓本换取',
+    light: '诸天宝光七丈二尺',
+    lightPct: 91,
+    seller: '中央炼金师·红石神念',
+    persona: '冷静功利，张口闭口“等价交换”，对蛊界炼蛊手法与毛民工坊充满好奇。',
+    desc: '凝结海量魂质而成的绯红奇石，可在炼蛊、合炼或修补道痕时作为一次性高阶替代燃料，大幅抬升成蛊胜算。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-playful-cloud',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '咒术回战',
+    name: '特级咒具·游云（赤红三节棍）',
+    rank: '大千兵刃·纯力道增幅奇具',
+    dao: '力道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '太古荒兽心头精血、力道仙材，或极品炼体秘传交换',
+    light: '诸天宝光六丈三尺',
+    lightPct: 86,
+    seller: '禅院暗市·黑刃神念',
+    persona: '干脆嗜战，痛恨弯弯绕，只要拿出够格的力道仙材或荒兽精血立马拍板。',
+    desc: '不附杂术、纯以持有者肉身蛮力倍增杀伤的三节棍，与力道蛊师或天与暴君流派天然绝配。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-master-ball',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '宝可梦',
+    name: '西尔佛秘造·大师球（空球一枚）',
+    rank: '大千奴道奇具·收兽胶囊',
+    dao: '奴道/宇道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '上古荒兽蛋、奴道仙材，或高转御兽杀招传承换取',
+    light: '诸天宝光七丈',
+    lightPct: 90,
+    seller: '关都工坊·紫球神念',
+    persona: '谨慎守信的工坊匠人，最想换取蛊界奇异荒兽种苗或奴道秘法回去研究。',
+    desc: '一次性异界捕兽奇球，掷出可强行收摄并驯化一头无主荒兽（对上古/太古荒兽需先重创削弱，防其挣碎球体）。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-shikon-jewel',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '犬夜叉',
+    name: '四魂之玉（完整净光态）',
+    rank: '大千魂珠·妖灵增幅奇珍',
+    dao: '魂道/光道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '六转魂道/光道仙材、胆识蛊大宗货，或高纯度壮魂奇珍换取',
+    light: '诸天宝光六丈六尺',
+    lightPct: 87,
+    seller: '战国巫女·玉影神念',
+    persona: '言辞古雅却心智犀利，看重交换物是否清净纯粹，对邪异血道材料会压价。',
+    desc: '蕴含四魂灵力的异界明珠，佩戴可温养魂魄并增幅战力，但心怀魔念者久持易遭玉内执念反噬污染。',
+    mode: 'buy',
+  },
+];
+
+function isMultiverseEnabled(sd) {
+  const route = String((sd && sd.线路) || '').trim();
+  return !/方源/.test(route);
+}
+
 const CURATED_STALLS = [
+  // ── 批量凡蛊与奇蛊 ──
   {
     id: 'bht-dan-shi',
     cat: 'gu',
@@ -44,20 +271,87 @@ const CURATED_STALLS = [
     mode: 'buy',
   },
   {
-    id: 'bht-long-yu',
-    cat: 'beast',
-    name: '铜皮龙鱼苗群（三百尾）',
-    rank: '水道·福地养殖资源',
-    dao: '水道',
-    price: 12,
+    id: 'bht-qinang-bulk',
+    cat: 'gu',
+    name: '气囊蛊（大宗批发两千只）',
+    rank: '一至二转·气道封装凡蛊',
+    dao: '气道',
+    guType: '凡蛊',
+    price: 4,
     currency: '仙元石',
-    light: '宝光二丈五尺',
-    lightPct: 54,
-    seller: '东海散仙·潮汐神念',
-    persona: '爽快但爱抬价的东海老仙，急需周转仙元石应付下次地灾，诚心砍价能让利二至三成。',
-    desc: '繁衍极快的水道高产鱼群，投入福地江海可稳定产出仙元石贸易货源。',
+    light: '宝光一丈一尺',
+    lightPct: 30,
+    seller: '东海货栈·浮云神念',
+    persona: '常年走量的批发商，最喜大单长客，爽快成交可多送两百只零头。',
+    desc: '宝黄天最抢手的封装凡蛊，专用来封存胆识蛊或易散奇珍，大宗贸易刚需。',
     mode: 'buy',
   },
+  {
+    id: 'bht-mortal-pack',
+    cat: 'gu',
+    name: '五转力道与侦察凡蛊套装（十二只）',
+    rank: '四至五转精炼凡蛊',
+    dao: '力道',
+    guType: '凡蛊',
+    price: 3,
+    currency: '仙元石',
+    light: '宝光九尺',
+    lightPct: 26,
+    seller: '炼道散人·百炉神念',
+    persona: '批发货商，卖的是成套省事，多买能抹零，也可以用五万元石折算。',
+    desc: '内含五转全套辅助凡蛊（含防侦察、增幅与续航凡蛊），适合蛊仙构筑仙道杀招补足凡蛊辅阵。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-refine-mortal-box',
+    cat: 'gu',
+    name: '炼道与布阵辅助凡蛊整箱（三百只）',
+    rank: '二至四转·炼道/阵道辅蛊',
+    dao: '炼道',
+    guType: '凡蛊',
+    price: 5,
+    currency: '仙元石',
+    light: '宝光一丈三尺',
+    lightPct: 34,
+    seller: '中洲炼坊·炭火神念',
+    persona: '行家脾气，货真价实少废话，按流派打包卖，熟客肯让一成。',
+    desc: '配齐控火、冰炭、提纯、定阵等常用炼阵辅蛊，开炉炼蛊或布设复合仙阵省去数月搜罗。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-soul-enslave-bulk',
+    cat: 'gu',
+    name: '魂道与奴道御兽凡蛊群（一百五十只）',
+    rank: '三至五转·奴魂成套凡蛊',
+    dao: '奴道',
+    guType: '凡蛊',
+    price: 4,
+    currency: '仙元石',
+    light: '宝光一丈二尺',
+    lightPct: 32,
+    seller: '北原驭兽·苍狼神念',
+    persona: '粗声直气，常卖战利品，现金给足痛快放货。',
+    desc: '含各阶驭兽、壮魂、分念凡蛊成群打包，适合快速拉起兽群防线或补齐杀招辅蛊。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-info-star-bulk',
+    cat: 'gu',
+    name: '星念与信道传讯凡蛊群（五百只）',
+    rank: '二至四转·智道/信道凡蛊',
+    dao: '智道',
+    guType: '凡蛊',
+    price: 3,
+    currency: '仙元石',
+    light: '宝光八尺',
+    lightPct: 24,
+    seller: '西漠驿馆·飞鸿神念',
+    persona: '擅长做消息与散货生意，能用常见凡材或星道小料抵价。',
+    desc: '大批量星念蛊与传信凡蛊，推演杀招、连通五域线人或维持商贸神念极顺手。',
+    mode: 'buy',
+  },
+
+  // ── 仙材奇物 ──
   {
     id: 'bht-xuan-bing',
     cat: 'material',
@@ -89,6 +383,160 @@ const CURATED_STALLS = [
     mode: 'buy',
   },
   {
+    id: 'bht-xingxie-stone',
+    cat: 'material',
+    name: '太古星屑神石（八块）',
+    rank: '六转星道/智道仙材',
+    dao: '星道',
+    price: 15,
+    currency: '仙元石',
+    light: '宝光三丈一尺',
+    lightPct: 68,
+    seller: '星海游仙·天枢神念',
+    persona: '爱讲行情的老派星道蛊仙，对智道/星道同行颇有好感，聊得投机愿让两三块仙元石。',
+    desc: '采自太古黑天碎片，蕴含精纯星道道痕，可用于炼制星念/星光仙蛊或布设智道推演大阵。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-youming-soul',
+    cat: 'material',
+    name: '九幽冥魂晶（五枚）',
+    rank: '六转魂道仙材',
+    dao: '魂道',
+    price: 22,
+    currency: '仙元石',
+    light: '宝光四丈五尺',
+    lightPct: 84,
+    seller: '南疆鬼谷·幽烛神念',
+    persona: '阴郁精算，不问来路只认现石或魂道秘方，小刀能谈。',
+    desc: '生于古战场阴脉深处的精纯魂道仙材，炼制魂道仙蛊或修补魂魄重创皆有奇效。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-blood-wood',
+    cat: 'material',
+    name: '万年血沉神木（两截）',
+    rank: '七转血道/木道仙材',
+    dao: '血道',
+    price: 26,
+    currency: '仙元石',
+    light: '宝光五丈一尺',
+    lightPct: 88,
+    seller: '匿迹魔仙·赤棘神念',
+    persona: '警觉狡猾，见风使舵，担心被人顺藤摸瓜，愿略降价求快脱手。',
+    desc: '浸染荒兽真血万载而成的七转仙材，木血双道兼备，炼蛊布阵均极罕见。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-time-sand',
+    cat: 'material',
+    name: '宙道光阴砂（三两）',
+    rank: '七转宙道仙材',
+    dao: '宙道',
+    price: 31,
+    currency: '仙元石',
+    light: '宝光五丈六尺',
+    lightPct: 90,
+    seller: '东海暗流·沙漏神念',
+    persona: '老辣沉稳，知道宙道仙材稀缺，更倾向拿宙道或宇道秘方/奇材互换。',
+    desc: '光阴支流河床冲刷沉积的七转宙道仙材，专用于炼制宙道仙蛊或调整仙窍时间大阵。',
+    mode: 'buy',
+  },
+
+  // ── 珍贵道具、秘方、传承与工坊 ──
+  {
+    id: 'bht-imm-recipe-force',
+    cat: 'rare',
+    name: '残缺仙蛊方拓本·六转力道',
+    rank: '珍贵秘方（完整度八成）',
+    dao: '力道',
+    price: 28,
+    currency: '仙元石',
+    light: '宝光五丈',
+    lightPct: 86,
+    seller: '秘藏倒爷·残卷神念',
+    persona: '嘴甜爱吹嘘古传承，实际心里有底价，点破残缺处可狠砍两三成。',
+    desc: '附前代力道蛊仙三次开炉推演笔记，仅缺两味辅材比例待补，极适合智道/炼道推演成方。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-kill-scroll-water',
+    cat: 'rare',
+    name: '仙道杀招传承玉简·沧澜护身诀',
+    rank: '六转仙道杀招传承',
+    dao: '水道',
+    price: 34,
+    currency: '仙元石',
+    light: '宝光五丈七尺',
+    lightPct: 91,
+    seller: '东海散修·听涛神念',
+    persona: '急着凑仙元石备劫，愿接受以仙材抵半价，但拒绝贱卖绝学。',
+    desc: '东海水道散仙秘传防御杀招，详载核心配比、凡蛊衔接与两处改良破绽提示。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-guhouse-part',
+    cat: 'rare',
+    name: '六转仙蛊屋残角·青玉飞楼阵基',
+    rank: '稀世道具·仙蛊屋构件',
+    dao: '阵道',
+    price: 48,
+    currency: '仙元石',
+    light: '宝光七丈',
+    lightPct: 95,
+    seller: '古域探宝·断檐神念',
+    persona: '惜售挑客，深知仙蛊屋残件有价无市，非大额现石或高转仙材不动心。',
+    desc: '古战遗迹抢出的残破仙蛊屋阵基，自带数百道阵道道痕框架，可省去数十年搭建雏形之功。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-hairymen-workshop',
+    cat: 'rare',
+    name: '毛民炼蛊工坊（精锐奴隶三十名）',
+    rank: '福地经营·异人炼蛊匠队',
+    dao: '炼道',
+    price: 42,
+    currency: '仙元石',
+    light: '宝光六丈四尺',
+    lightPct: 93,
+    seller: '异人商团·铁砧神念',
+    persona: '老牌奴隶贩子，懂行价也爱搭售炼蛊凡材，大单可让三五块仙元石。',
+    desc: '自带炼蛊天赋的毛民熟手三十名（含三位炼蛊大师），接入福地即可批量代炼一至四转凡蛊。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-spirit-spring',
+    cat: 'rare',
+    name: '福地移栽·小型元泉母眼',
+    rank: '稀世福地根基道具',
+    dao: '天地灵脉',
+    price: 25,
+    currency: '仙元石',
+    light: '宝光四丈九尺',
+    lightPct: 85,
+    seller: '南疆地脉·移山神念',
+    persona: '稳重实在，交割时需买家自备土道稳固手段，愿意给老客抹个零。',
+    desc: '完整剥离的小型元泉母眼，植入福地后可常年涌出元石、滋养凡蛊与异人部落。',
+    mode: 'buy',
+  },
+  {
+    id: 'bht-lifespan-gu',
+    cat: 'rare',
+    name: '十年寿蛊（天道奇珍 · 极稀缺）',
+    rank: '天地奇蛊·增寿无弊',
+    dao: '天道',
+    price: 95,
+    currency: '仙元石',
+    light: '宝光冲天九丈',
+    lightPct: 99,
+    seller: '神秘古仙·白发神念',
+    persona: '极度高冷惜售，寻常仙元石很难打动，更看重高转仙材、稀有仙蛊方或以物易物。',
+    desc: '直接增添十年阳寿且不冲突任何道痕，宝黄天偶现即遭各大势力疯抢的硬通奇珍。',
+    mode: 'buy',
+  },
+
+  // ── 喂养食料 ──
+  {
     id: 'bht-qiushui-feed',
     cat: 'feed',
     name: '秋水仙露与百花灵蜜箱',
@@ -100,7 +548,7 @@ const CURATED_STALLS = [
     lightPct: 44,
     seller: '南疆木道·药庐神念',
     persona: '薄利多销的福地农场主，最欢迎长期老客，谈得好可附赠两坛凡蛊灵酒。',
-    desc: '内含六转秋水仙露、百年百花灵蜜与月兰花精，适合木道、光道、水宙等流派蛊虫定期喂养。',
+    desc: '内含六转秋水仙露、百年百花灵蜜与月兰花精，适合木道、光道、水道等流派蛊虫定期喂养。',
     mode: 'buy',
   },
   {
@@ -119,6 +567,38 @@ const CURATED_STALLS = [
     mode: 'buy',
   },
   {
+    id: 'bht-star-soul-feed',
+    cat: 'feed',
+    name: '白莲巨蚕蛊群与暗星海带箱',
+    rank: '六转魂道/星道仙食',
+    dao: '魂道',
+    price: 13,
+    currency: '仙元石',
+    light: '宝光二丈八尺',
+    lightPct: 58,
+    seller: '中洲海市·星蚕神念',
+    persona: '专供魂道、星道仙蛊食料的常驻商号，支持按份拆卖或签季度长单。',
+    desc: '一箱配齐白莲巨蚕蛊与暗星海带，专供净魂、星芽、星痕等魂星两道仙蛊饱餐。',
+    mode: 'buy',
+  },
+
+  // ── 荒兽与福地养殖 ──
+  {
+    id: 'bht-long-yu',
+    cat: 'beast',
+    name: '铜皮龙鱼苗群（三百尾）',
+    rank: '水道·福地养殖资源',
+    dao: '水道',
+    price: 12,
+    currency: '仙元石',
+    light: '宝光二丈五尺',
+    lightPct: 54,
+    seller: '东海散仙·潮汐神念',
+    persona: '爽快但爱抬价的东海老仙，急需周转仙元石应付下次地灾，诚心砍价能让利二至三成。',
+    desc: '繁衍极快的水道高产鱼群，投入福地江海可稳定产出仙元石贸易货源。',
+    mode: 'buy',
+  },
+  {
     id: 'bht-nian-shou',
     cat: 'beast',
     name: '上古年兽（锁魂捕获态）',
@@ -130,38 +610,37 @@ const CURATED_STALLS = [
     lightPct: 96,
     seller: '光阴钓客·匿迹神念',
     persona: '神秘谨慎的宙道散修，只认实价或宙道仙材交换，警惕任何打听身份的话头。',
-    desc: '自光阴长河支流钓获的上古年兽，战力堪比七转蛊仙，投入仙窍可大幅滋生宙道道痕（需备足宙道食料）。',
+    desc: '自光阴长河支流钓获的上古年兽，战力堪比七转蛊仙，投入仙窍可大幅滋生宙道道痕（需备足年蛊喂养）。',
     mode: 'buy',
   },
   {
-    id: 'bht-mortal-pack',
-    cat: 'gu',
-    name: '五转力道与侦察凡蛊套装（十二只）',
-    rank: '四至五转精炼凡蛊',
-    dao: '力道',
-    guType: '凡蛊',
-    price: 3,
+    id: 'bht-rockmen-tribe',
+    cat: 'beast',
+    name: '地底石人部落（五百口）',
+    rank: '土道·异人采矿部落',
+    dao: '土道',
+    price: 14,
     currency: '仙元石',
-    light: '宝光九尺',
-    lightPct: 26,
-    seller: '炼道散人·百炉神念',
-    persona: '批发货商，卖的是成套省事，多买能抹零，也可以用五万元石折算。',
-    desc: '内含五转全套辅助凡蛊（含防侦察、增幅与续航凡蛊），适合蛊仙构筑仙道杀招补足凡蛊辅阵。',
+    light: '宝光二丈九尺',
+    lightPct: 60,
+    seller: '南疆矿主·岩心神念',
+    persona: '精明守信，卖的是成建制石人，带幼崽与老族长，易在福地落地生根。',
+    desc: '善掘地脉矿产、能耐严酷环境，安置进福地即可持续开采元石与土金两道矿材。',
     mode: 'buy',
   },
   {
-    id: 'bht-xingxie-stone',
-    cat: 'material',
-    name: '太古星屑神石（八块）',
-    rank: '六转星道/智道仙材',
-    dao: '星道',
-    price: 15,
+    id: 'bht-eagle-eggs',
+    cat: 'beast',
+    name: '铁冠鹰雏与荒兽蛋（一窝六枚）',
+    rank: '六转力/风道荒兽种苗',
+    dao: '风道',
+    price: 18,
     currency: '仙元石',
-    light: '宝光三丈一尺',
-    lightPct: 68,
-    seller: '星海游仙·天枢神念',
-    persona: '爱讲行情的老派星道蛊仙，对智道/星道同行颇有好感，聊得投机愿让两三块仙元石。',
-    desc: '采自太古黑天碎片，蕴含精纯星道道痕，可用于炼制星念/星光仙蛊或布设智道推演大阵。',
+    light: '宝光三丈六尺',
+    lightPct: 74,
+    seller: '北原驯禽·长空神念',
+    persona: '自傲养禽手艺，愿意附赠一份铁冠鹰饲育诀换个爽快价。',
+    desc: '品相完好的荒兽禽蛋与刚破壳雏鹰，成年可御空护窍、镇压寻常地灾兽潮。',
     mode: 'buy',
   },
 ];
@@ -317,10 +796,34 @@ function parseOfferTag(replyText) {
   };
 }
 
-function buildFeedRecommendations(sd) {
+// 原著明确无需外购常规食料的特殊仙蛊（自饮光阴长河河水 / 食自家仙元 / 特殊供养）
+const SELF_FED_GU_RULES = [
+  { re: /春秋蝉/, reason: '自饮光阴长河河水恢复，无需外购食料' },
+  { re: /似水流年|年蛊|日蛊|月蛊/, reason: '自行汲取光阴长河河水，无需外购食料' },
+  { re: /定仙游/, reason: '食自家青提仙元（一颗管六年），无需外购食料' },
+  { re: /智慧蛊/, reason: '以寿蛊为食，非寻常食料摊可购' },
+];
+
+// 原著明确记载食料的代表性蛊虫
+const CANON_FEED_MATCHERS = [
+  { re: /净魂/, feed: '白莲巨蚕蛊（万只批量装）', price: 12, desc: '净魂仙蛊原著专属食料，一万只白莲巨蚕蛊打包封装，入窍即食。' },
+  { re: /卜卦龟背/, feed: '古墨海藻（六转仙材）', price: 11, desc: '漆黑如墨的六转深海仙藻，专供卜卦龟背仙蛊喂养。' },
+  { re: /浪迹天涯/, feed: '幽冥水母与深海闪电鳗（套组）', price: 13, desc: '东海深渊捕捞的幽冥水母与闪电鳗，浪迹天涯仙蛊专属口粮。' },
+  { re: /星痕/, feed: '刺脊星龙鱼群（星道仙食）', price: 10, desc: '蕴含精纯星道道痕的刺脊星龙鱼，专供星痕仙蛊定期进食。' },
+  { re: /星芽/, feed: '暗星海带（六转星道食料）', price: 9, desc: '采自星海暗礁的暗星海带，星芽仙蛊上佳食料。' },
+  { re: /追念/, feed: '亮睛花（智道仙食）', price: 9, desc: '花蕊生辉的六转智道灵花，专供追念仙蛊饱食。' },
+  { re: /天机/, feed: '高转锦绣云（天道仙材）', price: 24, desc: '太古白天奇云凝结的稀缺仙材，供高转天机仙蛊喂养。' },
+  { re: /招灾/, feed: '荒兽骨架血髓（六转运道食料）', price: 12, desc: '荒兽遗骨提炼的浓稠血髓，适配招灾仙蛊喂养线索。' },
+  { re: /拔山/, feed: '太古山岳石精（力/土道仙食）', price: 11, desc: '采自古老名山根脉的厚重石精，专供拔山等巨力仙蛊饱食。' },
+  { re: /月光|小光/, feed: '上品月兰花瓣（百斤装）', price: 1, desc: '新鲜封存的月兰花瓣大包装，供月光系凡蛊长期喂养。' },
+  { re: /酒虫/, feed: '陈年四味灵酒（十坛）', price: 1, desc: '酸甜苦辣四味俱全的陈年佳酿，专喂各阶酒虫。' },
+];
+
+function buildFeedPlan(sd) {
   const gus = records(sd && sd.持有蛊虫);
-  if (!gus.length) return [];
+  if (!gus.length) return { recs: [], selfFedNotes: [] };
   const recs = [];
+  const selfFedNotes = [];
   const seen = new Set();
   gus.forEach((g) => {
     const val = (g.value && typeof g.value === 'object') ? g.value : {};
@@ -328,51 +831,91 @@ function buildFeedRecommendations(sd) {
     const dao = String(val.道系 || val.流派 || '通用');
     const cost = String(val.代价 || val.能力 || '');
     const isImm = /[六七八九]转/.test(rank) || /仙蛊/.test(String(val.类型 || ''));
+
+    // 1. 优先排除原著中自己喝光阴河水 / 食自家仙元 / 无需外购食料的蛊虫
+    const selfRule = SELF_FED_GU_RULES.find((r) => r.re.test(g.key));
+    if (selfRule) {
+      selfFedNotes.push(`${g.key}（${selfRule.reason}）`);
+      return;
+    }
+
     let feedName = '';
-    if (/喂食([^，。；\n]{2,12})/.test(cost)) {
+    let customPrice = 0;
+    let customDesc = '';
+
+    const canonHit = CANON_FEED_MATCHERS.find((m) => m.re.test(g.key));
+    if (canonHit) {
+      feedName = canonHit.feed;
+      customPrice = canonHit.price;
+      customDesc = canonHit.desc;
+    } else if (/喂食([^，。；\n]{2,12})/.test(cost)) {
       feedName = cost.match(/喂食([^，。；\n]{2,12})/)[1].trim();
-    } else if (/春秋蝉/.test(g.key)) {
-      feedName = '光阴河水精粹（春秋蝉专用）';
-    } else if (/月光|小光/.test(g.key)) {
-      feedName = '上品月兰花瓣（百斤装）';
-    } else if (/酒虫/.test(g.key)) {
-      feedName = '陈年四味灵酒（十坛）';
     } else if (/冰|雪/.test(dao + g.key)) {
       feedName = isImm ? '太古万年寒冰晶' : '寒玉冰髓';
     } else if (/力|血|骨/.test(dao + g.key)) {
       feedName = isImm ? '荒兽心头精血（特选）' : '猛兽鲜血与筋骨粉';
     } else if (/魂/.test(dao + g.key)) {
       feedName = isImm ? '千年幽魂晶核' : '凝魂香木';
+    } else if (/星|智/.test(dao + g.key)) {
+      feedName = isImm ? '星辉玉露与灵念草' : '星光粉尘包';
     } else if (isImm) {
-      feedName = `${dao}六转灵材食料包（供${g.key}）`;
+      feedName = `${dao}${rank || '六转'}专属食料包（供${g.key}）`;
     } else {
       return;
     }
     if (seen.has(feedName)) return;
     seen.add(feedName);
+    const price = customPrice || (isImm ? (/[七八九]转/.test(rank) ? 14 : 8) : 1);
     recs.push({
       id: 'feed-rec-' + recs.length + '-' + g.key,
       cat: 'feed',
       name: feedName,
-      rank: isImm ? `${rank || '六转'}·专属喂养食料` : '凡蛊定向食料',
+      rank: isImm ? `${rank || '六转'}·定向喂养食料` : '凡蛊定向食料',
       dao,
-      price: isImm ? (/[七八九]转/.test(rank) ? 14 : 7) : 1,
-      currency: isImm ? '仙元石' : '仙元石',
+      price,
+      currency: '仙元石',
       light: isImm ? '宝光二丈一尺' : '宝光六尺',
       lightPct: isImm ? 48 : 22,
       seller: '食道货栈·百味神念',
       persona: '专做仙蛊食料生意的精明货商，深知蛊仙喂蛊耽误不得，小刀可让一两成，量大更优惠。',
-      desc: `根据你空窍现持「${g.key}（${rank || '—'}·${dao}）」智能匹配的喂养食料，拍下即由宝黄天灵直交入窍。`,
+      desc: customDesc || `根据你空窍现持「${g.key}（${rank || '—'}·${dao}）」匹配的喂养食料，拍下即由宝黄天灵直交入窍。`,
       mode: 'buy',
       matchedGu: g.key,
     });
   });
-  return recs.slice(0, 4);
+  return { recs: recs.slice(0, 4), selfFedNotes };
 }
 
 function offlineSellerReply(stall, userText, currentPrice) {
   const txt = String(userText || '');
   const isSell = stall.mode === 'sell';
+  if (stall.barterOnly) {
+    if (/成交|换了|一言为定|就按此|交割|同意/.test(txt)) {
+      return {
+        clean: `「痛快！你们蛊界奇珍确实稀罕，我已将『${stall.name}』（${stall.origin || '诸天'}）送至宝黄天灵处，阁下选定交换之物点下方确认交割便是！」`,
+        offer: { price: currentPrice, currency: stall.currency, status: '已谈妥' },
+      };
+    }
+    if (/验|兼容|道痕|反噬|真假|宝光/.test(txt)) {
+      return {
+        clean: `「${stall.light}经天灵亲验，绝非赝品！此物源自${stall.origin || '异界'}，入蛊界后会随阁下道痕与修为发挥威能。阁下打算拿哪桩蛊界奇珍来换？${stall.barterWant ? '（我最中意：' + stall.barterWant + '）' : ''}」`,
+        offer: { price: currentPrice, currency: stall.currency, status: '议价中' },
+      };
+    }
+    if (/仙材|胆识|寿蛊|仙蛊|福地|特产|材料|蛊|换/.test(txt)) {
+      const tip = currentPrice > 0 ? Math.max(0, currentPrice - 2) : 0;
+      return {
+        clean: tip > 0
+          ? `「听起来成色不错！若阁下真愿拿出此物，再搭 ${tip} 块仙元石作跨界渡光耗损，这件『${stall.name}』我这就换予阁下！」`
+          : `「阁下拿出的蛊界奇珍正合我意！不用再补仙元石，在上方选定交换之物直接点『确认交换 · 交割』吧！」`,
+        offer: { price: tip, currency: stall.currency, status: '已谈妥' },
+      };
+    }
+    return {
+      clean: `「大千世界摊位只认以物换物，不单收凡俗石块。我最想要的是：${stall.barterWant || '高转仙材或奇蛊'}——阁下先亮出筹码，咱们好商量！」`,
+      offer: { price: currentPrice, currency: stall.currency, status: '议价中' },
+    };
+  }
   if (/成交|就这个价|一言为定|成交吧|好就按/.test(txt)) {
     return {
       clean: isSell
@@ -473,6 +1016,9 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
   let activeCat = 'all';
   let searchQuery = '';
   let dynamicStalls = [];
+  let dynamicMvStalls = [];
+  let offlineShift = 0;
+  let offlineMvShift = 0;
   let activeStall = null;
   let chatBusy = false;
   let marketBusy = false;
@@ -658,20 +1204,35 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     if (snap.statData) curData = snap.statData;
   }
 
+  function getFeedPlan() {
+    return buildFeedPlan(curData);
+  }
+
   function getAllStalls() {
-    const feedRecs = buildFeedRecommendations(curData);
-    return [...dynamicStalls, ...feedRecs, ...CURATED_STALLS];
+    const { recs } = getFeedPlan();
+    const rotated = offlineShift > 0
+      ? [...CURATED_STALLS.slice(offlineShift % CURATED_STALLS.length), ...CURATED_STALLS.slice(0, offlineShift % CURATED_STALLS.length)]
+      : CURATED_STALLS;
+    const regular = [...dynamicStalls, ...recs, ...rotated];
+    if (!isMultiverseEnabled(curData)) return regular;
+    const mvRot = offlineMvShift > 0
+      ? [...MULTIVERSE_STALLS.slice(offlineMvShift % MULTIVERSE_STALLS.length), ...MULTIVERSE_STALLS.slice(0, offlineMvShift % MULTIVERSE_STALLS.length)]
+      : MULTIVERSE_STALLS;
+    return [...regular, ...dynamicMvStalls, ...mvRot];
   }
 
   function getChatSession(stall) {
     if (!chatStore[stall.id]) {
-      const greeting = stall.mode === 'sell'
-        ? `「阁下挂出的『${stall.name}』（${stall.light}）宝光不错，在下愿出 ${stall.price} 块${stall.currency} 收下，不知阁下意下如何？」`
-        : `「阁下神念驻足，可是看上了这桩『${stall.name}』？${stall.light}货真价实，开价 ${stall.price} 块${stall.currency}，诚心要的话可报个实价，或拿仙材抵扣。」`;
+      const greeting = stall.barterOnly
+        ? `「诸天宝光有缘相会！这桩『${stall.name}』源自${stall.origin || '大千异界'}（${stall.light}），本摊只做以物换物：${stall.barterWant || '需蛊界高转仙材或奇蛊交换'}。阁下不妨先亮出筹码？」`
+        : (stall.mode === 'sell'
+          ? `「阁下挂出的『${stall.name}』（${stall.light}）宝光不错，在下愿出 ${stall.price} 块${stall.currency} 收下，不知阁下意下如何？」`
+          : `「阁下神念驻足，可是看上了这桩『${stall.name}』？${stall.light}货真价实，开价 ${stall.price} 块${stall.currency}，诚心要的话可报个实价，或拿仙材抵扣。」`);
       chatStore[stall.id] = {
         stall,
         agreedPrice: stall.price,
         currency: stall.currency || '仙元石',
+        barterNote: '',
         status: '议价中',
         messages: [{ role: 'seller', text: greeting, ts: Date.now() }],
       };
@@ -689,8 +1250,16 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
 
   async function refreshAiStalls() {
     if (marketBusy) return;
+    const isMv = activeCat === 'multiverse' && isMultiverseEnabled(curData);
     if (apiCfg.apiMode === 'offline') {
-      toast('当前为离线集市模式；请到「API与账单」配置独立 API 或切换酒馆 API 以实时刷新新摊位。');
+      if (isMv) {
+        offlineMvShift = (offlineMvShift + 4) % MULTIVERSE_STALLS.length;
+        toast('已轮换一批大千世界 ACG 以物换物摊位（配 API 可按作品名实时刷新任意奇物）。');
+      } else {
+        offlineShift = (offlineShift + 5) % CURATED_STALLS.length;
+        toast('已轮换一批宝黄天现货摊位（配置独立 API 或酒馆 API 可按需求实时生成新摊位）。');
+      }
+      render();
       return;
     }
     marketBusy = true;
@@ -698,38 +1267,71 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     try {
       const cult = curData.修为 || {};
       const gus = records(curData.持有蛊虫).map((g) => g.key).slice(0, 8).join('、') || '未登记';
-      const prompt = [
-        {
-          role: 'system',
-          content: '你是《蛊真人》宝黄天集市生成器。只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(商品名), cat(gu/material/feed/beast), rank(如六转/七转仙材), dao(流派), price(整数), currency("仙元石"), light(如"宝光三丈二尺"), seller(匿名神念代号), persona(一句话卖家性格), desc(40字内原著风描述)。',
-        },
-        {
-          role: 'user',
-          content: `当前买家修为：${cult.境界 || '六转'}；持有蛊虫：${gus}；检索意向：${searchQuery || (activeCat === 'all' ? '综合仙材、喂养食料与蛊虫' : activeCat)}。请生成 4 个贴合《蛊真人》原著物价与设定的宝黄天新摊位。`,
-        },
-      ];
+      const prompt = isMv
+        ? [
+            {
+              role: 'system',
+              content: '你是《蛊真人》原创/沙盒线专属「宝黄天·大千世界」诸天以物换物集市生成器。只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(来自其他知名 ACG/动漫/电影/游戏作品的标志性道具/血脉/神器，如漫威无限手套或时间宝石、火影写轮眼或柱间细胞、龙珠仙豆、海贼恶魔果实、Fate 宝具、死神斩魄刀、崩坏/原神/型月/JOJO/鬼灭等奇物), origin(出处作品名，如"漫威 MCU"、"火影忍者"), rank(如"大千奇物·法则道具"), dao(在蛊界最接近的流派，如"宙道相类"、"魂道相类"), barterWant(25字内，写明异界摊主希望换取的蛊界仙材、批量胆识蛊、寿蛊、仙蛊方或奇蛊), light(如"诸天宝光七丈五尺"), seller(诸天匿名神念代号), persona(一句话异界卖家性格), desc(45字内，写出原物特性及落入蛊界后的道痕衔接与合理代价)。',
+            },
+            {
+              role: 'user',
+              content: `买家修为：${cult.境界 || '六转'}；持有蛊虫：${gus}；检索作品或关键词：${searchQuery || '随机热门 ACG 奇物（如漫威、火影、海贼、龙珠、Fate、死神、咒术等）'}。请生成 4 个大千世界以物换物新摊位。`,
+            },
+          ]
+        : [
+            {
+              role: 'system',
+              content: '你是《蛊真人》宝黄天集市生成器。只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(商品名), cat(gu/material/rare/feed/beast，其中 gu 为批量凡蛊或奇蛊、material 为仙材、rare 为仙蛊方/杀招传承/仙蛊屋残件/毛民工坊/寿蛊等珍贵道具、feed 为喂养食料、beast 为荒兽养殖), rank(如六转/七转仙材或批量凡蛊), dao(流派), price(整数), currency("仙元石"), light(如"宝光三丈二尺"), seller(匿名神念代号), persona(一句话卖家性格), desc(40字内原著风描述)。注意：春秋蝉/似水流年/日蛊/月蛊/年蛊自饮光阴长河河水、定仙游食青提仙元，均无需外购食料，严禁为其生成食料摊位。',
+            },
+            {
+              role: 'user',
+              content: `当前买家修为：${cult.境界 || '六转'}；持有蛊虫：${gus}；检索意向：${searchQuery || (activeCat === 'all' ? '批量凡蛊、仙材奇物、珍贵秘方道具与合理喂养食料' : activeCat)}。请生成 4 个贴合《蛊真人》原著物价与设定的宝黄天新摊位。`,
+            },
+          ];
       const raw = await callTreasureLlm(topWin, apiCfg, prompt);
       const m = String(raw || '').match(/\[[\s\S]*\]/);
       if (!m) throw new Error('模型未返回有效 JSON 摊位数组');
       const arr = JSON.parse(m[0]);
       if (!Array.isArray(arr) || !arr.length) throw new Error('摊位数组为空');
-      dynamicStalls = arr.slice(0, 4).map((it, idx) => ({
-        id: 'dyn-' + Date.now() + '-' + idx,
-        cat: ['gu', 'material', 'feed', 'beast'].includes(it.cat) ? it.cat : 'material',
-        name: cleanLine(it.name) || '神秘仙材',
-        rank: cleanLine(it.rank) || '六转',
-        dao: cleanLine(it.dao) || '综合',
-        guType: /仙蛊/.test(String(it.name) + String(it.rank)) ? '仙蛊' : '凡蛊',
-        price: Math.max(1, Math.round(Number(it.price) || 12)),
-        currency: it.currency === '元石' ? '元石' : '仙元石',
-        light: cleanLine(it.light) || '宝光二丈五尺',
-        lightPct: Math.min(98, Math.max(20, Math.round((Number(it.price) || 12) * 1.8))),
-        seller: cleanLine(it.seller) || '匿迹神念',
-        persona: cleanLine(it.persona) || '精明务实，讲究以物易物或现石交割。',
-        desc: cleanLine(it.desc) || '宝黄天新现奇珍。',
-        mode: 'buy',
-      }));
-      toast(`宝黄天灵感应到 ${dynamicStalls.length} 处新宝光摊位！`);
+      if (isMv) {
+        dynamicMvStalls = arr.slice(0, 4).map((it, idx) => ({
+          id: 'dyn-mv-' + Date.now() + '-' + idx,
+          cat: 'multiverse',
+          barterOnly: true,
+          origin: cleanLine(it.origin) || '诸天异界',
+          name: cleanLine(it.name) || '诸天奇物',
+          rank: cleanLine(it.rank) || '大千奇物',
+          dao: cleanLine(it.dao) || '诸天法则',
+          price: 0,
+          currency: '仙元石',
+          barterWant: cleanLine(it.barterWant) || '蛊界高转仙材、寿蛊或珍稀传承交换',
+          light: cleanLine(it.light) || '诸天宝光七丈',
+          lightPct: 92,
+          seller: cleanLine(it.seller) || '诸天游商神念',
+          persona: cleanLine(it.persona) || '只认以物换物的异界旅商，看重蛊界奇珍。',
+          desc: cleanLine(it.desc) || '来自大千世界的奇异造物。',
+          mode: 'buy',
+        }));
+        toast(`大千世界宝光震动！刷新出 ${dynamicMvStalls.length} 件诸天以物换物奇珍！`);
+      } else {
+        dynamicStalls = arr.slice(0, 4).map((it, idx) => ({
+          id: 'dyn-' + Date.now() + '-' + idx,
+          cat: ['gu', 'material', 'rare', 'feed', 'beast'].includes(it.cat) ? it.cat : 'material',
+          name: cleanLine(it.name) || '神秘仙材',
+          rank: cleanLine(it.rank) || '六转',
+          dao: cleanLine(it.dao) || '综合',
+          guType: /仙蛊/.test(String(it.name) + String(it.rank)) ? '仙蛊' : '凡蛊',
+          price: Math.max(1, Math.round(Number(it.price) || 12)),
+          currency: it.currency === '元石' ? '元石' : '仙元石',
+          light: cleanLine(it.light) || '宝光二丈五尺',
+          lightPct: Math.min(98, Math.max(20, Math.round((Number(it.price) || 12) * 1.8))),
+          seller: cleanLine(it.seller) || '匿迹神念',
+          persona: cleanLine(it.persona) || '精明务实，讲究以物易物或现石交割。',
+          desc: cleanLine(it.desc) || '宝黄天新现奇珍。',
+          mode: 'buy',
+        }));
+        toast(`宝黄天灵感应到 ${dynamicStalls.length} 处新宝光摊位！`);
+      }
     } catch (err) {
       toast(String(err && err.message || err), true);
     } finally {
@@ -755,10 +1357,14 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       } else {
         const res = curData.资源 || {};
         const mats = records(res.材料).map((m) => `${m.key}(${m.value})`).slice(0, 8).join('、') || '无';
+        const goods = records(res.财货).map((g) => g.key).slice(0, 6).join('、') || '无';
+        const heldGus = records(curData.持有蛊虫).map((g) => g.key).slice(0, 8).join('、') || '无';
         const isSell = activeStall.mode === 'sell';
-        const sysPrompt = isSell
-          ? `你正在《蛊真人》的「宝黄天」中扮演一位匿名蛊仙买家「${activeStall.seller}」（性格：${activeStall.persona}），正在通过神念向卖家（用户）砍价收购「${activeStall.name}」（${activeStall.light}，描述：${activeStall.desc}，当前议价：${sess.agreedPrice} ${sess.currency}）。严守原著宝黄天匿名规矩，每次只用 2~4 句古风口语回应，禁止泄露现代术语；最后另起一行严格附上标签 [[OFFER:数字|${sess.currency}|议价中或已谈妥或崩盘]]。`
-          : `你正在《蛊真人》的「宝黄天」中扮演匿名蛊仙摊主「${activeStall.seller}」（性格：${activeStall.persona}），出售「${activeStall.name}」（${activeStall.rank}，${activeStall.light}，原开价 ${activeStall.price} ${sess.currency}，当前议价 ${sess.agreedPrice} ${sess.currency}，描述：${activeStall.desc}）。买家仓中可抵价材料：${mats}。严守原著宝黄天规矩（宝光高低由天灵定夺作不得假，但卖家可吹嘘稀缺度、可接受合理砍价或材料抵扣）。每次仅用 2~4 句干练口语回复，最后另起一行严格附上标签 [[OFFER:当前最新报价整数|${sess.currency}|议价中或已谈妥或崩盘]]。`;
+        const sysPrompt = activeStall.barterOnly
+          ? `你正在《蛊真人》宝黄天「大千世界」异界摊位中扮演诸天游商神念「${activeStall.seller}」（性格：${activeStall.persona}），拿出源自「${activeStall.origin || '诸天'}」的奇物「${activeStall.name}」（${activeStall.light}，说明：${activeStall.desc}），交换意向：${activeStall.barterWant || '蛊界高转仙材或奇蛊'}。买家当前拥有的筹码——材料：${mats}；财货：${goods}；持有蛊虫：${heldGus}。本摊核心规矩是「以物换物」，可以纯以物换物（补差填 0）或要求额外补少量仙元石作渡界耗损。每次只用 2~4 句鲜活口语回应，最后另起一行严格附上标签 [[OFFER:需补差仙元石整数(纯换填0)|仙元石|议价中或已谈妥或崩盘]]。`
+          : (isSell
+            ? `你正在《蛊真人》的「宝黄天」中扮演一位匿名蛊仙买家「${activeStall.seller}」（性格：${activeStall.persona}），正在通过神念向卖家（用户）砍价收购「${activeStall.name}」（${activeStall.light}，描述：${activeStall.desc}，当前议价：${sess.agreedPrice} ${sess.currency}）。严守原著宝黄天匿名规矩，每次只用 2~4 句古风口语回应，禁止泄露现代术语；最后另起一行严格附上标签 [[OFFER:数字|${sess.currency}|议价中或已谈妥或崩盘]]。`
+            : `你正在《蛊真人》的「宝黄天」中扮演匿名蛊仙摊主「${activeStall.seller}」（性格：${activeStall.persona}），出售「${activeStall.name}」（${activeStall.rank}，${activeStall.light}，原开价 ${activeStall.price} ${sess.currency}，当前议价 ${sess.agreedPrice} ${sess.currency}，描述：${activeStall.desc}）。买家仓中可抵价材料：${mats}。严守原著宝黄天规矩（宝光高低由天灵定夺作不得假，但卖家可吹嘘稀缺度、可接受合理砍价或材料抵扣）。每次仅用 2~4 句干练口语回复，最后另起一行严格附上标签 [[OFFER:当前最新报价整数|${sess.currency}|议价中或已谈妥或崩盘]]。`);
         const history = sess.messages.slice(-10).map((m) => ({
           role: m.role === 'user' ? 'user' : 'assistant',
           content: m.text,
@@ -783,10 +1389,17 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     }
   }
 
-  async function settleDeal(stall, finalPrice, currency, barterMatKey = '') {
+  async function settleDeal(stall, finalPrice, currency, barterSpec = '', barterCustomNote = '') {
     const price = Math.max(0, Math.round(Number(finalPrice) || 0));
     const isSell = stall.mode === 'sell';
+    const isBarter = Boolean(stall.barterOnly);
     const curKey = currency === '元石' ? '元石' : '仙元石';
+    const customOffer = cleanLine(barterCustomNote);
+
+    if (isBarter && !barterSpec && !customOffer && price <= 0) {
+      toast('大千世界讲究以物换物：请先选择交换的蛊界物品，或填写筹码说明再交割。', true);
+      return;
+    }
 
     const res = curData.资源 || {};
     const curBal = Number(res[curKey] ?? 0) || 0;
@@ -795,9 +1408,18 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       return;
     }
 
+    // 解析 barterSpec: 支持 'mat:名称' / 'goods:名称' / 'gu:名称' / 'prod:名称' 或旧式裸材料名
+    let bKind = '';
+    let bKey = '';
+    if (barterSpec) {
+      const m = String(barterSpec).match(/^(mat|goods|gu|prod):(.+)$/);
+      if (m) { bKind = m[1]; bKey = m[2]; } else { bKind = 'mat'; bKey = String(barterSpec); }
+    }
+
     const result = await mutateMvuStatData(topWin, (sd) => {
       if (!sd.资源 || typeof sd.资源 !== 'object') sd.资源 = { 元石: 0, 仙元石: 0, 材料: {}, 财货: {} };
       if (!sd.资源.材料 || typeof sd.资源.材料 !== 'object') sd.资源.材料 = {};
+      if (!sd.资源.财货 || typeof sd.资源.财货 !== 'object') sd.资源.财货 = {};
       if (!sd.持有蛊虫 || typeof sd.持有蛊虫 !== 'object') sd.持有蛊虫 = {};
 
       const nowBal = Number(sd.资源[curKey] ?? 0) || 0;
@@ -808,12 +1430,17 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
         }
       } else {
         sd.资源[curKey] = Math.max(0, nowBal - price);
-        if (barterMatKey && Object.prototype.hasOwnProperty.call(sd.资源.材料, barterMatKey)) {
-          delete sd.资源.材料[barterMatKey];
+        if (bKind === 'mat' && bKey && Object.prototype.hasOwnProperty.call(sd.资源.材料, bKey)) {
+          delete sd.资源.材料[bKey];
+        } else if (bKind === 'goods' && bKey && Object.prototype.hasOwnProperty.call(sd.资源.财货, bKey)) {
+          delete sd.资源.财货[bKey];
+        } else if (bKind === 'gu' && bKey && Object.prototype.hasOwnProperty.call(sd.持有蛊虫, bKey)) {
+          delete sd.持有蛊虫[bKey];
         }
+
         if (stall.cat === 'gu') {
           sd.持有蛊虫[stall.name] = {
-            转数: (String(stall.rank || '').match(/[一二三四五六七八九]转/) || ['六转'])[0],
+            转数: (String(stall.rank || '').match(/[一二三四五六七八九]转/) || ['五转'])[0],
             道系: stall.dao || '综合',
             类型: stall.guType || (/仙蛊/.test(stall.name + stall.rank) ? '仙蛊' : '凡蛊'),
             定位: '宝黄天购得',
@@ -823,6 +1450,11 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
             来源: '宝黄天交割',
             存放: '仙窍',
           };
+        } else if (stall.cat === 'multiverse') {
+          sd.资源.财货[stall.name] = `源自${stall.origin || '诸天'} · 大千世界以物换物所得（${stall.rank || '异界奇物'}）`;
+        } else if (stall.cat === 'rare') {
+          const prevVal = sd.资源.财货[stall.name];
+          sd.资源.财货[stall.name] = prevVal ? `${prevVal} + 新购1份` : `${stall.rank || '宝黄天奇珍'}（天灵交割）`;
         } else {
           const prevVal = sd.资源.材料[stall.name];
           sd.资源.材料[stall.name] = prevVal ? `${prevVal} + 新购1份` : `1份（${stall.rank || '宝黄天交割'}）`;
@@ -830,18 +1462,24 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       }
     }, { fallbackData: curData });
 
-    const barterTxt = barterMatKey ? `（另以「${barterMatKey}」抵价）` : '';
+    const offerParts = [];
+    if (bKey) offerParts.push(bKind === 'prod' ? `福地产出批次「${bKey}」` : `「${bKey}」`);
+    if (customOffer) offerParts.push(customOffer);
+    const offerStr = offerParts.join(' + ');
+    const barterTxt = offerStr ? `（以${offerStr}抵换）` : '';
     const note = isSell
       ? `[宝黄天交割] 我在宝黄天将「${stall.name}」卖予匿名神念「${stall.seller}」，经天灵交割净得 ${price} 块${curKey}。`
-      : `[宝黄天交割] 我耗费神念在宝黄天与「${stall.seller}」议价成交，支付 ${price} 块${curKey}${barterTxt}，购得「${stall.name}」（${stall.light}）并由天灵直交入窍。`;
+      : (isBarter
+        ? `[宝黄天·大千世界交割] 我在宝黄天大千世界与诸天游商「${stall.seller}」以物换物成交：付出${offerStr || '约定奇珍'}${price > 0 ? `并补差 ${price} 块${curKey}` : ''}，换得源自${stall.origin || '异界'}的「${stall.name}」（${stall.light}）并由天灵直交入窍。`
+        : `[宝黄天交割] 我耗费神念在宝黄天与「${stall.seller}」议价成交，支付 ${price} 块${curKey}${barterTxt}，购得「${stall.name}」（${stall.light}）并由天灵直交入窍。`);
     lastDealSummary = note;
 
     txLogs.unshift({
       id: 'tx-' + Date.now(),
       time: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
-      mode: isSell ? '卖出' : '买入',
+      mode: isSell ? '卖出' : (isBarter ? '大千换物' : '买入'),
       item: stall.name,
-      price: `${price} ${curKey}`,
+      price: isBarter ? `${offerStr || '以物换物'}${price > 0 ? ` + ${price}${curKey}` : ''}` : `${price} ${curKey}`,
       seller: stall.seller,
       mvuOk: result.ok,
       note,
@@ -892,15 +1530,19 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
 
   function renderMarket() {
     const wrap = el('div', 'gz-bht-pane');
+    const mvOn = isMultiverseEnabled(curData);
+    if (!mvOn && activeCat === 'multiverse') activeCat = 'all';
 
     // 搜索 + 神念刷新
     const topTools = el('div', 'gz-bht-search-row');
     const sIn = el('input', 'gz-cr-input-rect');
     sIn.type = 'text';
     sIn.value = searchQuery;
-    sIn.placeholder = '搜蛊虫、仙材、食料或流派…';
+    sIn.placeholder = activeCat === 'multiverse'
+      ? '搜作品或奇物（如 漫威 / 火影 / 无限手套 / 写轮眼）…'
+      : '搜批量凡蛊、仙材、秘方道具或食料…';
     sIn.addEventListener('input', () => { searchQuery = sIn.value; renderMarketList(listBox); });
-    const refBtn = el('button', 'gz-btn is-gold', marketBusy ? '感应中…' : '神念刷新');
+    const refBtn = el('button', activeCat === 'multiverse' ? 'gz-btn is-red' : 'gz-btn is-gold', marketBusy ? '感应中…' : (activeCat === 'multiverse' ? '刷新大千奇珍' : '神念刷新'));
     refBtn.type = 'button';
     refBtn.disabled = marketBusy;
     refBtn.addEventListener('click', refreshAiStalls);
@@ -908,11 +1550,16 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     topTools.appendChild(refBtn);
     wrap.appendChild(topTools);
 
-    // 分类胶囊
+    // 分类胶囊（原创线 / 沙盒线解锁「大千世界」专属以物换物分区）
     const catRow = el('div', 'gz-bht-cats');
-    CAT_LIST.forEach(([cid, clbl]) => {
+    const visibleCats = mvOn ? [...CAT_LIST, ['multiverse', '大千世界']] : CAT_LIST;
+    visibleCats.forEach(([cid, clbl]) => {
       const b = el('button', 'gz-gu-check-pill' + (activeCat === cid ? ' is-picked' : ''), clbl);
       b.type = 'button';
+      if (cid === 'multiverse' && activeCat !== cid) {
+        b.style.borderColor = 'rgba(224, 30, 43, 0.38)';
+        b.style.color = '#b91c1c';
+      }
       b.addEventListener('click', () => { activeCat = cid; render(); });
       catRow.appendChild(b);
     });
@@ -927,15 +1574,42 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
   function renderMarketList(listBox) {
     listBox.replaceChildren();
     const q = cleanLine(searchQuery).toLowerCase();
+    const mvOn = isMultiverseEnabled(curData);
+    const { selfFedNotes } = getFeedPlan();
+
+    if (activeCat === 'multiverse' && mvOn) {
+      const mvBanner = el('div', 'gz-bht-card');
+      mvBanner.style.background = '#fff5f5';
+      mvBanner.style.borderColor = 'rgba(224, 30, 43, 0.22)';
+      mvBanner.style.padding = '10px 12px';
+      mvBanner.appendChild(el('strong', '', '大千世界 · 诸天以物换物（原创 / 沙盒线专属）'));
+      mvBanner.appendChild(el('div', 'gz-sub', '连通诸天位面的隐秘摊位，仅认以物换物（可用空窍蛊虫、仓中仙材、财货或福地产出交换，也可补少量仙元石）；输入作品名点「刷新大千奇珍」可搜指定 ACG 奇物。'));
+      listBox.appendChild(mvBanner);
+    } else if ((activeCat === 'feed' || activeCat === 'all') && !q && selfFedNotes.length) {
+      const noteBox = el('div', 'gz-bht-card');
+      noteBox.style.background = '#f4f7f9';
+      noteBox.style.padding = '10px 12px';
+      noteBox.appendChild(el('strong', '', '空窍免外购食料'));
+      noteBox.appendChild(el('div', 'gz-sub', selfFedNotes.join('；')));
+      listBox.appendChild(noteBox);
+    }
+
     const stalls = getAllStalls().filter((st) => {
-      if (activeCat !== 'all' && st.cat !== activeCat) return false;
+      if (activeCat === 'all') {
+        // 默认「全部宝光」保持蛊界本界集市纯粹；仅搜关键词或点「大千世界」时显示异界摊位
+        if (!q && st.cat === 'multiverse') return false;
+      } else if (st.cat !== activeCat) {
+        return false;
+      }
       if (!q) return true;
-      return `${st.name} ${st.rank} ${st.dao} ${st.desc} ${st.seller}`.toLowerCase().includes(q);
+      return `${st.name} ${st.origin || ''} ${st.rank} ${st.dao} ${st.barterWant || ''} ${st.desc} ${st.seller}`.toLowerCase().includes(q);
     });
     if (!stalls.length) {
       const emp = el('div', 'gz-bht-card');
       emp.appendChild(el('strong', '', '暂未搜到对应宝光'));
-      emp.appendChild(el('div', 'gz-sub', '可点右上角「神念刷新」让宝黄天生成对应摊位，或切到「挂摊求购」发布求购神念。'));
+      emp.appendChild(el('div', 'gz-sub', activeCat === 'multiverse'
+        ? '可点右上角「刷新大千奇珍」按关键词搜刮诸天 ACG 奇物，或换个作品名试试。'
+        : '可点右上角「神念刷新」让宝黄天生成对应摊位，或切到「挂摊求购」发布求购神念。'));
       listBox.appendChild(emp);
       return;
     }
@@ -945,7 +1619,11 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       const titleBox = el('div');
       titleBox.appendChild(el('strong', '', st.name));
       titleBox.appendChild(el('div', 'gz-sub', `${st.rank} · ${st.seller}`));
-      const priceTag = el('span', 'gz-bht-price', `${st.price} ${st.currency}`);
+      const priceTag = el('span', 'gz-bht-price', st.barterOnly ? '以物换物' : `${st.price} ${st.currency}`);
+      if (st.barterOnly) {
+        priceTag.style.background = 'rgba(224, 30, 43, 0.10)';
+        priceTag.style.color = '#b91c1c';
+      }
       head.appendChild(titleBox);
       head.appendChild(priceTag);
       card.appendChild(head);
@@ -957,14 +1635,21 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       fill.style.width = `${st.lightPct || 50}%`;
       meter.appendChild(fill);
       lightRow.appendChild(meter);
+      if (st.origin) lightRow.appendChild(el('span', 'gz-pill-tag is-red', st.origin));
       if (st.matchedGu) lightRow.appendChild(el('span', 'gz-pill-tag is-red', `适配 ${st.matchedGu}`));
       card.appendChild(lightRow);
 
+      if (st.barterWant) {
+        const wantLine = el('div', 'gz-sub', `交换意向：${st.barterWant}`);
+        wantLine.style.color = '#111318';
+        wantLine.style.fontWeight = '600';
+        card.appendChild(wantLine);
+      }
       card.appendChild(el('div', 'gz-sub', st.desc));
 
       const foot = el('div', 'gz-bht-card-foot');
-      foot.appendChild(el('span', 'gz-sub', '天灵验光 · 匿迹议价'));
-      const goBtn = el('button', 'gz-btn is-black', '神念议价 ›');
+      foot.appendChild(el('span', 'gz-sub', st.barterOnly ? '诸天验光 · 以物换物' : '天灵验光 · 匿迹议价'));
+      const goBtn = el('button', st.barterOnly ? 'gz-btn is-red' : 'gz-btn is-black', st.barterOnly ? '以物换物 ›' : '神念议价 ›');
       goBtn.type = 'button';
       goBtn.style.minHeight = '30px';
       goBtn.addEventListener('click', () => openStallChat(st));
@@ -1004,43 +1689,94 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     hTop.appendChild(backBtn);
     header.appendChild(hTop);
 
-    // 实时成交区（用户可微调谈妥价 + 选抵价材料 + 天灵交割）
+    // 实时成交区（普通摊位：谈妥价 + 选抵价材料；大千世界以物换物：选己方物品/自填筹码 + 可选仙元石补差）
     const dealBar = el('div', 'gz-bht-deal-bar');
+    const isBarter = Boolean(activeStall.barterOnly);
     const priceIn = el('input', 'gz-cr-input-rect');
     priceIn.type = 'number';
     priceIn.min = '0';
     priceIn.value = String(sess.agreedPrice);
-    priceIn.style.width = '84px';
+    priceIn.style.width = isBarter ? '66px' : '84px';
     priceIn.addEventListener('input', () => { sess.agreedPrice = Math.max(0, Number(priceIn.value) || 0); });
     const unitLbl = el('span', 'gz-gold-txt', sess.currency);
 
     let barterSel = null;
+    let barterCustomIn = null;
     const mats = records(curData.资源 && curData.资源.材料);
-    if (activeStall.mode !== 'sell' && mats.length) {
-      barterSel = el('select', 'gz-cr-select');
-      barterSel.style.maxWidth = '130px';
-      const opt0 = doc.createElement('option'); opt0.value = ''; opt0.textContent = '不抵材料';
-      barterSel.appendChild(opt0);
-      mats.forEach((m) => {
-        const o = doc.createElement('option');
-        o.value = m.key;
-        o.textContent = `抵:${m.key}`;
-        barterSel.appendChild(o);
-      });
+    const goods = records(curData.资源 && curData.资源.财货);
+    const prods = records(curData.窍藏 && curData.窍藏.福地产出);
+    const vitalGu = String((curData.身份 && curData.身份.本命蛊) || '');
+    const tradableGus = records(curData.持有蛊虫).filter((g) => !vitalGu || !vitalGu.includes(g.key));
+
+    if (activeStall.mode !== 'sell') {
+      const hasOpts = isBarter ? (mats.length || goods.length || prods.length || tradableGus.length) : mats.length;
+      if (hasOpts) {
+        barterSel = el('select', 'gz-cr-select');
+        barterSel.style.maxWidth = isBarter ? '150px' : '130px';
+        const opt0 = doc.createElement('option');
+        opt0.value = '';
+        opt0.textContent = isBarter ? '选己方交换物…' : '不抵材料';
+        barterSel.appendChild(opt0);
+        mats.forEach((m) => {
+          const o = doc.createElement('option');
+          o.value = 'mat:' + m.key;
+          o.textContent = `${isBarter ? '材料' : '抵'}:${m.key}`;
+          barterSel.appendChild(o);
+        });
+        if (isBarter) {
+          goods.forEach((g) => {
+            const o = doc.createElement('option');
+            o.value = 'goods:' + g.key;
+            o.textContent = `财货:${g.key}`;
+            barterSel.appendChild(o);
+          });
+          prods.forEach((p) => {
+            const o = doc.createElement('option');
+            o.value = 'prod:' + p.key;
+            o.textContent = `福地产出:${p.key}`;
+            barterSel.appendChild(o);
+          });
+          tradableGus.forEach((g) => {
+            const o = doc.createElement('option');
+            o.value = 'gu:' + g.key;
+            o.textContent = `蛊虫:${g.key}`;
+            barterSel.appendChild(o);
+          });
+        }
+      }
+      if (isBarter) {
+        barterCustomIn = el('input', 'gz-cr-input-rect');
+        barterCustomIn.type = 'text';
+        barterCustomIn.value = sess.barterNote || '';
+        barterCustomIn.placeholder = '或自填交换筹码（如：五百只胆识蛊）';
+        barterCustomIn.style.width = '100%';
+        barterCustomIn.style.marginTop = '6px';
+        barterCustomIn.addEventListener('input', () => { sess.barterNote = barterCustomIn.value; });
+      }
     }
 
-    const dealBtn = el('button', 'gz-btn is-red', activeStall.mode === 'sell' ? '收款交割' : '确认成交 · 交割');
+    const dealBtn = el('button', 'gz-btn is-red', activeStall.mode === 'sell' ? '收款交割' : (isBarter ? '确认交换 · 交割' : '确认成交 · 交割'));
     dealBtn.type = 'button';
     dealBtn.style.minHeight = '30px';
     dealBtn.style.marginLeft = 'auto';
-    dealBtn.addEventListener('click', () => settleDeal(activeStall, priceIn.value, sess.currency, barterSel ? barterSel.value : ''));
+    dealBtn.addEventListener('click', () => settleDeal(activeStall, priceIn.value, sess.currency, barterSel ? barterSel.value : '', barterCustomIn ? barterCustomIn.value : ''));
 
-    dealBar.appendChild(el('span', 'gz-sub', '谈妥价'));
-    dealBar.appendChild(priceIn);
-    dealBar.appendChild(unitLbl);
-    if (barterSel) dealBar.appendChild(barterSel);
-    dealBar.appendChild(dealBtn);
-    header.appendChild(dealBar);
+    if (isBarter) {
+      if (barterSel) dealBar.appendChild(barterSel);
+      dealBar.appendChild(el('span', 'gz-sub', '补差'));
+      dealBar.appendChild(priceIn);
+      dealBar.appendChild(unitLbl);
+      dealBar.appendChild(dealBtn);
+      header.appendChild(dealBar);
+      if (barterCustomIn) header.appendChild(barterCustomIn);
+    } else {
+      dealBar.appendChild(el('span', 'gz-sub', '谈妥价'));
+      dealBar.appendChild(priceIn);
+      dealBar.appendChild(unitLbl);
+      if (barterSel) dealBar.appendChild(barterSel);
+      dealBar.appendChild(dealBtn);
+      header.appendChild(dealBar);
+    }
 
     if (lastDealSummary && sess.status === '已交割') {
       const sendMainBtn = el('button', 'gz-btn is-gold', '发送交割纪要回主聊天 ›');
@@ -1068,9 +1804,11 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
 
     // 快捷砍价话术 + 输入框
     const quickBar = el('div', 'gz-bht-cats');
-    const chips = activeStall.mode === 'sell'
-      ? ['「再加两成仙元石」', '「此货宝光足秤，不二价」', '「成交，过账吧」']
-      : ['「再降三成仙元石」', '「验看宝光与成色」', '「拿我仓中仙材抵价」', '「就按此价成交」'];
+    const chips = activeStall.barterOnly
+      ? ['「拿我仓中仙材与你交换」', '「搭上福地特产换这件奇物」', '「验看诸天宝光与蛊界兼容性」', '「就按此条件换了」']
+      : (activeStall.mode === 'sell'
+        ? ['「再加两成仙元石」', '「此货宝光足秤，不二价」', '「成交，过账吧」']
+        : ['「再降三成仙元石」', '「验看宝光与成色」', '「拿我仓中仙材抵价」', '「就按此价成交」']);
     chips.forEach((txt) => {
       const b = el('button', 'gz-gu-check-pill', txt.replace(/[「」]/g, ''));
       b.type = 'button';
@@ -1174,8 +1912,8 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
 
     // 2. 发布求购神念（寻稀缺仙蛊/特定食料）
     const wantCard = el('section', 'gz-bht-card');
-    wantCard.appendChild(el('strong', '', '发布求购神念（寻指定蛊虫 / 仙材 / 喂养食料）'));
-    const wantIn = el('input', 'gz-cr-input-rect'); wantIn.placeholder = '求购目标（如：七转剑道仙材 / 魂道喂养食料）';
+    wantCard.appendChild(el('strong', '', '发布求购神念（批量凡蛊 / 仙材 / 秘方道具 / 喂养食料）'));
+    const wantIn = el('input', 'gz-cr-input-rect'); wantIn.placeholder = '求购目标（如：五千只气囊蛊 / 七转力道仙蛊方 / 魂道仙食）';
     const wantBudget = el('input', 'gz-cr-input-rect'); wantBudget.type = 'number'; wantBudget.placeholder = '心理预算（仙元石，如 25）';
     const wantBtn = el('button', 'gz-btn is-black', '发出求购神念 · 等摊主应声 ›');
     wantBtn.type = 'button';

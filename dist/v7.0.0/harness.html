@@ -57,6 +57,7 @@ if (location.search.includes('st_scroll_trap=1')) document.documentElement.class
       <button type="button" data-view="floor" aria-pressed="true">1. 双模式状态栏 + 顶层命簿</button>
       <button type="button" data-view="creator" aria-pressed="false">2. 扩容创角向导</button>
       <button type="button" data-view="nav" aria-pressed="false">3. 卷首导航页</button>
+      <button type="button" id="toggleRouteBtn" aria-pressed="false">切线路：方源线</button>
     </div>
   </header>
 
@@ -150,13 +151,35 @@ if (location.search.includes('st_scroll_trap=1')) document.documentElement.class
     return '「宝光足秤，诚心要的话 15 块仙元石拿走。」\n[[OFFER:15|仙元石|议价中]]';
   };
 
+  const routeParam = new URLSearchParams(location.search).get('route');
+  if (routeParam) {
+    window.__GZ_V6_MOCK_DATA__.线路 = routeParam;
+  }
+  const routeBtn = document.getElementById('toggleRouteBtn');
+  if (routeBtn) {
+    const syncRouteBtn = () => {
+      const cur = window.__GZ_V6_MOCK_DATA__.线路 || '方源线';
+      routeBtn.textContent = '切线路：' + cur;
+      routeBtn.setAttribute('aria-pressed', String(!/方源/.test(cur)));
+    };
+    syncRouteBtn();
+    routeBtn.addEventListener('click', () => {
+      const cur = window.__GZ_V6_MOCK_DATA__.线路 || '方源线';
+      window.__GZ_V6_MOCK_DATA__.线路 = /方源/.test(cur) ? '原创线' : '方源线';
+      syncRouteBtn();
+      if (window.__GZ_V6_PANEL__ && typeof window.__GZ_V6_PANEL__.update === 'function') {
+        window.__GZ_V6_PANEL__.update(window.__GZ_V6_MOCK_DATA__);
+      }
+    });
+  }
+  const _revQ = location.search || '';
   // 1) 在 display:none 的 0x0 隐藏子 iframe 中模拟酒馆助手预挂载 panel.mjs！
   const hiddenSim = document.getElementById('hiddenTavernHelperSim');
-  hiddenSim.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">import { mountPanel } from "' + location.origin + '/panel.mjs"; mountPanel({ baseUrl: "' + location.origin + '/", targetWindow: window.parent });<\/script></body></html>';
+  hiddenSim.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">import { mountPanel } from "' + location.origin + '/panel.mjs' + _revQ + '"; mountPanel({ baseUrl: "' + location.origin + '/", targetWindow: window.parent });<\/script></body></html>';
 
   // 2) 子框状态栏
   const hudFrame = document.getElementById('simHudFrame');
-  hudFrame.srcdoc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><div id="m"></div><script type="module">import { mountInlineHud } from "' + location.origin + '/inline-hud.mjs"; mountInlineHud({ container: document.getElementById("m"), baseUrl: "' + location.origin + '/", data: window.parent.__GZ_V6_MOCK_DATA__ });<\/script></body></html>';
+  hudFrame.srcdoc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><div id="m"></div><script type="module">import { mountInlineHud } from "' + location.origin + '/inline-hud.mjs' + _revQ + '"; mountInlineHud({ container: document.getElementById("m"), baseUrl: "' + location.origin + '/", data: window.parent.__GZ_V6_MOCK_DATA__ });<\/script></body></html>';
 
   const crFrame = document.getElementById('simCreatorFrame');
   let crLoaded = false;
