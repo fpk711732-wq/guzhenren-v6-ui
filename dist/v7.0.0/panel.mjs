@@ -5,7 +5,7 @@
  *   底部扁圆悬浮栏、挤压左推留白顶落切页、左侧正红细条四仪抽屉、iOS 液体玻璃知识库与 C1 数据绑定
  */
 import { createKbModal, resolveTopWindow, ensureStylesheetInDoc } from './lib/kb-modal.mjs';
-import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.1.1-mv';
+import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.1.2';
 import { mutateMvuStatData } from './lib/mvu-bridge.mjs';
 import { resolveFangYuanStagePortrait, resolveCharacterPortrait, FANGYUAN_STAGES, FANGYUAN_CLONES } from './lib/portraits.mjs';
 

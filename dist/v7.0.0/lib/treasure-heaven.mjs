@@ -27,7 +27,7 @@ const CAT_LIST = [
   ['beast', '荒兽与养殖'],
 ];
 
-// 原创线 / 沙盒线专属：宝黄天 · 大千世界（其他 ACG 作品奇物 · 以物换物）
+// 原创线 / 沙盒线专属：宝黄天 · 大千世界（唯有玩家可接入；交易对象为对应 ACG 世界原著角色，严禁蛊界本土持有或产出）
 const MULTIVERSE_STALLS = [
   {
     id: 'mv-infinity-gauntlet',
@@ -39,12 +39,12 @@ const MULTIVERSE_STALLS = [
     dao: '诸天器道',
     price: 0,
     currency: '仙元石',
-    barterWant: '七转以上炼道/阵道仙材、仙蛊屋残件，或寿蛊等阶奇珍交换',
+    barterWant: '七转以上稀世仙材、仙蛊屋残件，或异界绝无仅有的珍奇蛊虫/寿蛊',
     light: '诸天宝光八丈二尺',
     lightPct: 96,
-    seller: '诸天游商·尼达维勒神念',
-    persona: '见多识广的异界器匠神念，不稀罕寻常元石，专盯蛊界高转仙材、仙蛊屋构件与稀有炼道传承。',
-    desc: '矮人王以乌鲁神金打造的法则承载手套，本身未镶宝石，入蛊界后可借高阶仙材或道痕晶石嵌合增幅复合杀招（凡体强催易遭反噬）。',
+    seller: '收藏家·坦利亚·蒂万',
+    persona: '虚无之地偏执狂热的宇宙收藏家，优雅浮夸却极其精明，对蛊界独一无二的活体蛊虫、寿蛊与荒兽标本毫无抵抗力。',
+    desc: '矮人王艾崔以乌鲁神金打造的法则承载手套（未镶宝石），落入蛊界可借高阶仙材或道痕晶石嵌合增幅杀招（凡体强催易遭反噬）。',
     mode: 'buy',
   },
   {
@@ -57,12 +57,12 @@ const MULTIVERSE_STALLS = [
     dao: '宙道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '七转以上宙道仙材、宙道仙蛊方，或寿蛊/珍稀仙蛊以物换物',
+    barterWant: '高转宙道仙材、寿蛊、宙道仙蛊方，或能助其护卫多元宇宙的奇异秘法',
     light: '诸天宝光九丈',
     lightPct: 99,
-    seller: '卡玛泰姬·秘法残影',
-    persona: '克制谨慎、极具原则的异界秘法师神念，极其挑剔交换物，必须拿出真正触及时间/寿元或高转宙道价值的筹码。',
-    desc: '翠绿异界时间奇石，可局部回溯或加速小范围物象时间；落入蛊界后受光阴长河本界法则约束，强行逆转重大因果必遭天意反扑。',
+    seller: '奇异博士·史蒂芬·斯特兰奇',
+    persona: '冷静傲气、逻辑缜密的至尊法师，对时间法则代价极度警惕，绝不草率交易，唯有真正关乎时间/寿元或顶级秘法的筹码才能打动他。',
+    desc: '翠绿异界时间奇石，可局部回溯或加速小范围物象时间；落入蛊界受光阴长河本界法则约束，强行逆转重大因果必遭天意反扑。',
     mode: 'buy',
   },
   {
@@ -75,12 +75,30 @@ const MULTIVERSE_STALLS = [
     dao: '魂道/幻道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '六转以上魂道/智道仙材、大宗胆识蛊，或高阶幻道传承交换',
+    barterWant: '大宗胆识蛊、魂道/智道高转仙材，或能强军延寿的蛊界奇宝',
     light: '诸天宝光七丈四尺',
     lightPct: 92,
-    seller: '忍界行商·赤瞳神念',
-    persona: '桀骜精明、识货爱抬价，对蛊界壮魂类奇蛊（如胆识蛊）和魂道仙材极有兴趣。',
-    desc: '脱离失明反噬的异界双瞳，擅高速洞察动作破绽、精神幻术与护体虚影；移植需配齐蛊界疗伤/变化道手段兼容肉身。',
+    seller: '志村团藏',
+    persona: '阴鸷算计、老辣顽固的木叶根部首领，满口暗处筹谋与实力置换，极其觊觎能壮大魂魄、控制人心或延续寿元的蛊界奇蛊。',
+    desc: '脱离失明反噬的异界双瞳，擅高速洞察破绽、精神幻术与护体虚影；移植须配齐蛊界疗伤/变化道手段兼容肉身。',
+    mode: 'buy',
+  },
+  {
+    id: 'mv-rinnegan',
+    cat: 'multiverse',
+    barterOnly: true,
+    origin: '火影忍者',
+    name: '轮回眼（秘液封存单只）',
+    rank: '大千仙人眼·六道瞳术奇物',
+    dao: '魂道/律道/力道相类',
+    price: 0,
+    currency: '仙元石',
+    barterWant: '七转以上魂道/宇道仙材、寿蛊，或能撬动生死与空间法则的顶级蛊界奇珍',
+    light: '诸天宝光八丈八尺',
+    lightPct: 98,
+    seller: '宇智波带土',
+    persona: '戴着旋涡面具的冷峻幕后操盘手，言语讥讽淡漠、洞察人心，只对真正触及生死、灵魂或空间本质的顶级蛊界宝物有兴趣。',
+    desc: '蕴含斥引、摄魂与傀儡操控威能的紫纹仙人眼（单只亦耗费庞大仙元与魂魄负荷），凡蛊师强行移植极易被其反噬崩魂。',
     mode: 'buy',
   },
   {
@@ -93,11 +111,11 @@ const MULTIVERSE_STALLS = [
     dao: '木道/变化道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '木道/生机仙材、福地元泉母眼，或寿蛊/珍贵血道秘方换取',
+    barterWant: '寿蛊、血道/魂道/变化道奇蛊，或能助其钻研永生不老的异界仙材与秘方',
     light: '诸天宝光六丈八尺',
     lightPct: 88,
-    seller: '音隐地窟·白蛇神念',
-    persona: '痴迷生命本质与改造之术的异界研究者，看到蛊界血道、木道、变化道奇材便两眼放光。',
+    seller: '大蛇丸',
+    persona: '语调嘶哑戏谑、痴迷真理与永生的木叶三忍叛忍，对蛊界的寿蛊、夺舍法门、魂道仙材与奇异血肉蛊虫兴趣爆棚。',
     desc: '生机磅礴到近乎侵蚀宿主的异界活性细胞，可大幅提升肉身自愈与木道亲和；若意志或道痕压制不住，反有肉身木化之险。',
     mode: 'buy',
   },
@@ -111,11 +129,11 @@ const MULTIVERSE_STALLS = [
     dao: '食道/木道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '成批胆识蛊、疗伤奇蛊，或六转木道/食道仙材交换',
+    barterWant: '陈年灵酒、福地珍果灵鱼、疗伤奇蛊，或六转木道/食道仙材交换',
     light: '诸天宝光五丈九尺',
     lightPct: 84,
-    seller: '云端猫仙·翠豆神念',
-    persona: '惫懒却精明，喜欢拿吃食、灵酒、奇草或福地特产交换，不爱听长篇大论。',
+    seller: '加林仙人',
+    persona: '盘坐高塔、惫懒精明的白猫仙人，爱品异界奇酒美食与灵植种苗，谈得投机爽快，绝不被漫天画大饼忽悠。',
     desc: '嚼服一粒即可瞬息愈合重创外伤并回满体能气力（不直接补充蛊界真元与仙元，对重度道痕伤效用递减）。',
     mode: 'buy',
   },
@@ -129,11 +147,11 @@ const MULTIVERSE_STALLS = [
     dao: '雷道/变化道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '六至七转雷道仙材、雷道仙道杀招玉简，或等价仙蛊方交换',
+    barterWant: '高转雷道/奴道仙材、仙道杀招玉简、毛民工坊或等价军火级批量奇蛊',
     light: '诸天宝光七丈六尺',
     lightPct: 93,
-    seller: '空岛过客·雷鼓神念',
-    persona: '狂傲张扬，对凡俗金银毫无兴趣，只愿拿能换来雷道大突破或顶级仙材的交易。',
+    seller: '堂吉诃德·多弗朗明哥',
+    persona: '狂笑张扬、嗜利狠辣的地下世界中介「Joker」，把交易当成生意博弈，擅长抬价施压，极看重能扩充势力的批量战力与稀缺珍宝。',
     desc: '吞服后可令身躯化雷疾行并操控雷霆（相当于天生带一层雷道变化底蕴），但沾染深海海楼石/强水道禁制会浑身脱力。',
     mode: 'buy',
   },
@@ -147,11 +165,11 @@ const MULTIVERSE_STALLS = [
     dao: '魂道/剑道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '九幽冥魂晶、大宗魂道仙材，或魂道高阶传承换取',
+    barterWant: '九幽冥魂晶、魂道/炼道仙材、胆识蛊，或蛊界独有的魂魄修行心得',
     light: '诸天宝光七丈九尺',
     lightPct: 95,
-    seller: '尸魂界商旅·木屐神念',
-    persona: '笑眯眯的圆滑奸商，总能把普通物件夸出花，砍价得直指他急需的魂道材料。',
+    seller: '浦原喜助',
+    persona: '戴绿白渔夫帽、笑眯眯摇折扇的奸商天才科学家，嘴上装糊涂实则算计极深，对蛊界炼蛊体系和魂道材料充满研究欲。',
     desc: '可随宿主魂魄底蕴孕养成形的异界灵魂兵刃，嵌有一丝未觉醒崩玉残屑，与蛊界魂道、剑道修行相得益彰。',
     mode: 'buy',
   },
@@ -165,12 +183,12 @@ const MULTIVERSE_STALLS = [
     dao: '律道/禁道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '七转金道/律道仙材、古仙阵基构件，或高转仙蛊方交换',
+    barterWant: '七转以上稀世奇珍、绝品仙酒、古仙阵基或配得上王之财宝的绝世藏品',
     light: '诸天宝光八丈一尺',
     lightPct: 95,
-    seller: '乌鲁克遗藏·金辉神念',
-    persona: '高傲挑剔，最重格调与珍稀度，寻常货色看都不看一眼，唯有稀世奇珍才肯开价。',
-    desc: '专克高阶存在与道痕浓郁之敌的异界金色锁链，敌方修为道痕越盛、束缚越紧（耗费仙元极巨）。',
+    seller: '吉尔伽美什',
+    persona: '高傲霸道、口称「杂修」的乌鲁克英雄王，对凡俗破烂嗤之以鼻，唯有真正罕见华美或令他感到愉悦的蛊界至宝才肯赏赐交换。',
+    desc: '专克高阶存在与道痕浓郁之敌的异界金色锁链，敌方修为道痕越盛、束缚越紧（催动耗费仙元极巨）。',
     mode: 'buy',
   },
   {
@@ -183,11 +201,11 @@ const MULTIVERSE_STALLS = [
     dao: '炼道/魂道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '毛民炼蛊工坊、高转炼道仙材，或残缺仙蛊方拓本换取',
+    barterWant: '毛民炼蛊工坊、高转炼道仙材、残缺仙蛊方，或触及天地法则的秘录',
     light: '诸天宝光七丈二尺',
     lightPct: 91,
-    seller: '中央炼金师·红石神念',
-    persona: '冷静功利，张口闭口“等价交换”，对蛊界炼蛊手法与毛民工坊充满好奇。',
+    seller: '烧瓶中的小人（父亲大人）',
+    persona: '冷漠俯瞰众生、痴迷吞噬真理的古老炼金造物，把一切视作等价交换与实验筹码，对蛊界「大道碎片即仙蛊」的概念极感兴趣。',
     desc: '凝结海量魂质而成的绯红奇石，可在炼蛊、合炼或修补道痕时作为一次性高阶替代燃料，大幅抬升成蛊胜算。',
     mode: 'buy',
   },
@@ -201,11 +219,11 @@ const MULTIVERSE_STALLS = [
     dao: '力道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '太古荒兽心头精血、力道仙材，或极品炼体秘传交换',
+    barterWant: '太古荒兽心头精血、极品力道仙材，或够硬通货能直接变现的高阶奇宝',
     light: '诸天宝光六丈三尺',
     lightPct: 86,
-    seller: '禅院暗市·黑刃神念',
-    persona: '干脆嗜战，痛恨弯弯绕，只要拿出够格的力道仙材或荒兽精血立马拍板。',
+    seller: '伏黑甚尔',
+    persona: '懒散凶悍、一切向实利看齐的术师杀手，嫌麻烦不爱听废话，只要拿出够格的狠货或能帮他轻松变现的高阶奇宝当场拍板。',
     desc: '不附杂术、纯以持有者肉身蛮力倍增杀伤的三节棍，与力道蛊师或天与暴君流派天然绝配。',
     mode: 'buy',
   },
@@ -219,12 +237,12 @@ const MULTIVERSE_STALLS = [
     dao: '奴道/宇道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '上古荒兽蛋、奴道仙材，或高转御兽杀招传承换取',
+    barterWant: '上古荒兽蛋、奴道仙材、御兽仙道杀招玉简，或奇异太古荒兽标本',
     light: '诸天宝光七丈',
     lightPct: 90,
-    seller: '关都工坊·紫球神念',
-    persona: '谨慎守信的工坊匠人，最想换取蛊界奇异荒兽种苗或奴道秘法回去研究。',
-    desc: '一次性异界捕兽奇球，掷出可强行收摄并驯化一头无主荒兽（对上古/太古荒兽需先重创削弱，防其挣碎球体）。',
+    seller: '坂木',
+    persona: '沉稳霸道、深不可测的火箭队首领，只对能掌控强大生物、扩张地下帝国的稀世荒兽与奴道手段感兴趣。',
+    desc: '一次性异界捕兽奇球，掷出可强行收摄并驯化一头无主荒兽（对上古/太古荒兽须先重创削弱，防其挣碎球体）。',
     mode: 'buy',
   },
   {
@@ -237,11 +255,11 @@ const MULTIVERSE_STALLS = [
     dao: '魂道/光道相类',
     price: 0,
     currency: '仙元石',
-    barterWant: '六转魂道/光道仙材、胆识蛊大宗货，或高纯度壮魂奇珍换取',
+    barterWant: '六转魂道/血道/变化道仙材、胆识蛊大宗货，或能强化分身傀儡的秘法',
     light: '诸天宝光六丈六尺',
     lightPct: 87,
-    seller: '战国巫女·玉影神念',
-    persona: '言辞古雅却心智犀利，看重交换物是否清净纯粹，对邪异血道材料会压价。',
+    seller: '奈落',
+    persona: '阴冷诡谲、多疑狡诈的半妖大反派，极擅试探弱点与反手压价，对蛊界分魂分身法门与魂道奇珍尤为垂涎。',
     desc: '蕴含四魂灵力的异界明珠，佩戴可温养魂魄并增幅战力，但心怀魔念者久持易遭玉内执念反噬污染。',
     mode: 'buy',
   },
@@ -892,13 +910,13 @@ function offlineSellerReply(stall, userText, currentPrice) {
   if (stall.barterOnly) {
     if (/成交|换了|一言为定|就按此|交割|同意/.test(txt)) {
       return {
-        clean: `「痛快！你们蛊界奇珍确实稀罕，我已将『${stall.name}』（${stall.origin || '诸天'}）送至宝黄天灵处，阁下选定交换之物点下方确认交割便是！」`,
+        clean: `「${stall.seller}隔着诸天裂隙回应：『交易成立。我已将「${stall.name}」投入大千世界宝黄天交割通道，这东西在你们蛊界绝无第二份——点下方确认交割，把我要的蛊界奇珍送过来吧。』」`,
         offer: { price: currentPrice, currency: stall.currency, status: '已谈妥' },
       };
     }
     if (/验|兼容|道痕|反噬|真假|宝光/.test(txt)) {
       return {
-        clean: `「${stall.light}经天灵亲验，绝非赝品！此物源自${stall.origin || '异界'}，入蛊界后会随阁下道痕与修为发挥威能。阁下打算拿哪桩蛊界奇珍来换？${stall.barterWant ? '（我最中意：' + stall.barterWant + '）' : ''}」`,
+        clean: `「${stall.seller}笑道：『${stall.light}经大千宝黄天验过真伪，绝非赝品。这是我们「${stall.origin || '异界'}」才有的东西，你们蛊界土著根本不可能有。说说看，你拿什么蛊界奇珍来跟我换？${stall.barterWant ? '（我最想要：' + stall.barterWant + '）' : ''}』」`,
         offer: { price: currentPrice, currency: stall.currency, status: '议价中' },
       };
     }
@@ -906,13 +924,13 @@ function offlineSellerReply(stall, userText, currentPrice) {
       const tip = currentPrice > 0 ? Math.max(0, currentPrice - 2) : 0;
       return {
         clean: tip > 0
-          ? `「听起来成色不错！若阁下真愿拿出此物，再搭 ${tip} 块仙元石作跨界渡光耗损，这件『${stall.name}』我这就换予阁下！」`
-          : `「阁下拿出的蛊界奇珍正合我意！不用再补仙元石，在上方选定交换之物直接点『确认交换 · 交割』吧！」`,
+          ? `「${stall.seller}端详着你亮出的蛊界宝物：『有意思，你们世界的东西倒真稀奇……再搭 ${tip} 块仙元石作跨界渡光耗损，这件「${stall.name}」便归你了。』」`
+          : `「${stall.seller}颇为满意：『你们蛊界的这桩奇珍确实让我眼界大开！不用补仙元石了，在上方选好交换之物直接点「确认交换 · 交割」吧。』」`,
         offer: { price: tip, currency: stall.currency, status: '已谈妥' },
       };
     }
     return {
-      clean: `「大千世界摊位只认以物换物，不单收凡俗石块。我最想要的是：${stall.barterWant || '高转仙材或奇蛊'}——阁下先亮出筹码，咱们好商量！」`,
+      clean: `「${stall.seller}隔界传来声音：『我对你们世界的普通石头没兴趣，只做以物换物。我想要的是：${stall.barterWant || '蛊界高转仙材或奇蛊'}——亮出你的筹码吧。』」`,
       offer: { price: currentPrice, currency: stall.currency, status: '议价中' },
     };
   }
@@ -1224,7 +1242,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
   function getChatSession(stall) {
     if (!chatStore[stall.id]) {
       const greeting = stall.barterOnly
-        ? `「诸天宝光有缘相会！这桩『${stall.name}』源自${stall.origin || '大千异界'}（${stall.light}），本摊只做以物换物：${stall.barterWant || '需蛊界高转仙材或奇蛊交换'}。阁下不妨先亮出筹码？」`
+        ? `「跨界神念接通——对面是来自「${stall.origin || '诸天异界'}」的【${stall.seller}】：『你就是那位能连上大千世界通道的蛊界异客？我手头这件「${stall.name}」（${stall.light}）只做以物换物——我想要：${stall.barterWant || '蛊界高转仙材或奇蛊'}。亮出你那边的筹码吧。』」`
         : (stall.mode === 'sell'
           ? `「阁下挂出的『${stall.name}』（${stall.light}）宝光不错，在下愿出 ${stall.price} 块${stall.currency} 收下，不知阁下意下如何？」`
           : `「阁下神念驻足，可是看上了这桩『${stall.name}』？${stall.light}货真价实，开价 ${stall.price} 块${stall.currency}，诚心要的话可报个实价，或拿仙材抵扣。」`);
@@ -1271,7 +1289,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
         ? [
             {
               role: 'system',
-              content: '你是《蛊真人》原创/沙盒线专属「宝黄天·大千世界」诸天以物换物集市生成器。只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(来自其他知名 ACG/动漫/电影/游戏作品的标志性道具/血脉/神器，如漫威无限手套或时间宝石、火影写轮眼或柱间细胞、龙珠仙豆、海贼恶魔果实、Fate 宝具、死神斩魄刀、崩坏/原神/型月/JOJO/鬼灭等奇物), origin(出处作品名，如"漫威 MCU"、"火影忍者"), rank(如"大千奇物·法则道具"), dao(在蛊界最接近的流派，如"宙道相类"、"魂道相类"), barterWant(25字内，写明异界摊主希望换取的蛊界仙材、批量胆识蛊、寿蛊、仙蛊方或奇蛊), light(如"诸天宝光七丈五尺"), seller(诸天匿名神念代号), persona(一句话异界卖家性格), desc(45字内，写出原物特性及落入蛊界后的道痕衔接与合理代价)。',
+              content: '你是《蛊真人》原创/沙盒线专属「宝黄天·大千世界」诸天以物换物集市生成器。严守世界隔离规则：所有异界 ACG 道具只属于对应 ACG 世界，绝非蛊界本土产物，且交易对象 seller 必须是该 ACG 作品里真实有名字的原著角色（例如火影的大蛇丸/志村团藏/宇智波带土、漫威的收藏家蒂万/奇异博士、海贼的多弗朗明哥、死神的浦原喜助、Fate的吉尔伽美什、咒术的伏黑甚尔、宝可梦的坂木、崩坏/原神/JOJO等对应原著角色），严禁使用蛊界蛊仙或无名散修作为卖家！只输出一个合法 JSON 数组，包含 4 个对象，禁止输出多余文字或 markdown 代码块。每个对象必须含字段：name(该作品标志性道具/血脉/神器), origin(出处作品名), rank(如"大千奇物·法则道具"), dao(在蛊界最接近的流派，如"宙道相类"、"魂道相类"), barterWant(25字内，写明该 ACG 角色想从玩家手里换取的蛊界仙材、胆识蛊、寿蛊、仙蛊方或奇蛊), light(如"诸天宝光七丈五尺"), seller(该 ACG 世界原著具名角色名，严禁写模糊代号), persona(一句话还原该原著角色的性格与说话口吻), desc(45字内，写出原物特性及落入蛊界后的道痕衔接与合理代价)。',
             },
             {
               role: 'user',
@@ -1361,7 +1379,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
         const heldGus = records(curData.持有蛊虫).map((g) => g.key).slice(0, 8).join('、') || '无';
         const isSell = activeStall.mode === 'sell';
         const sysPrompt = activeStall.barterOnly
-          ? `你正在《蛊真人》宝黄天「大千世界」异界摊位中扮演诸天游商神念「${activeStall.seller}」（性格：${activeStall.persona}），拿出源自「${activeStall.origin || '诸天'}」的奇物「${activeStall.name}」（${activeStall.light}，说明：${activeStall.desc}），交换意向：${activeStall.barterWant || '蛊界高转仙材或奇蛊'}。买家当前拥有的筹码——材料：${mats}；财货：${goods}；持有蛊虫：${heldGus}。本摊核心规矩是「以物换物」，可以纯以物换物（补差填 0）或要求额外补少量仙元石作渡界耗损。每次只用 2~4 句鲜活口语回应，最后另起一行严格附上标签 [[OFFER:需补差仙元石整数(纯换填0)|仙元石|议价中或已谈妥或崩盘]]。`
+          ? `你正在透过《蛊真人》主角专属的「宝黄天·大千世界」跨界通道，直接扮演来自「${activeStall.origin || '异界'}」的原著角色【${activeStall.seller}】（性格与口吻：${activeStall.persona}），正在隔界与蛊界来客（用户）以物换物。你拿出的物品是「${activeStall.name}」（${activeStall.light}，说明：${activeStall.desc}），交换意向：${activeStall.barterWant || '蛊界高转仙材或奇蛊'}。买家当前拥有的蛊界筹码——材料：${mats}；财货：${goods}；持有蛊虫：${heldGus}。严守世界隔离铁律：①你身处自己的「${activeStall.origin || '原世界'}」只隔界交易，绝不会亲自降临蛊界；②你这件异界奇物在蛊界绝无本土存货，唯有用户能透过大千世界通道与你接触；③保持你本人原著的鲜明说话风格与算计，可以纯以物换物（补差填 0）或要求补少量仙元石作渡界耗损。每次只用 2~4 句角色原汁原味口语回应，最后另起一行严格附上标签 [[OFFER:需补差仙元石整数(纯换填0)|仙元石|议价中或已谈妥或崩盘]]。`
           : (isSell
             ? `你正在《蛊真人》的「宝黄天」中扮演一位匿名蛊仙买家「${activeStall.seller}」（性格：${activeStall.persona}），正在通过神念向卖家（用户）砍价收购「${activeStall.name}」（${activeStall.light}，描述：${activeStall.desc}，当前议价：${sess.agreedPrice} ${sess.currency}）。严守原著宝黄天匿名规矩，每次只用 2~4 句古风口语回应，禁止泄露现代术语；最后另起一行严格附上标签 [[OFFER:数字|${sess.currency}|议价中或已谈妥或崩盘]]。`
             : `你正在《蛊真人》的「宝黄天」中扮演匿名蛊仙摊主「${activeStall.seller}」（性格：${activeStall.persona}），出售「${activeStall.name}」（${activeStall.rank}，${activeStall.light}，原开价 ${activeStall.price} ${sess.currency}，当前议价 ${sess.agreedPrice} ${sess.currency}，描述：${activeStall.desc}）。买家仓中可抵价材料：${mats}。严守原著宝黄天规矩（宝光高低由天灵定夺作不得假，但卖家可吹嘘稀缺度、可接受合理砍价或材料抵扣）。每次仅用 2~4 句干练口语回复，最后另起一行严格附上标签 [[OFFER:当前最新报价整数|${sess.currency}|议价中或已谈妥或崩盘]]。`);
@@ -1451,7 +1469,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
             存放: '仙窍',
           };
         } else if (stall.cat === 'multiverse') {
-          sd.资源.财货[stall.name] = `源自${stall.origin || '诸天'} · 大千世界以物换物所得（${stall.rank || '异界奇物'}）`;
+          sd.资源.财货[stall.name] = `源自${stall.origin || '诸天'}（与${stall.seller}隔界以物换物 · 玩家独有大千世界奇物）`;
         } else if (stall.cat === 'rare') {
           const prevVal = sd.资源.财货[stall.name];
           sd.资源.财货[stall.name] = prevVal ? `${prevVal} + 新购1份` : `${stall.rank || '宝黄天奇珍'}（天灵交割）`;
@@ -1470,7 +1488,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
     const note = isSell
       ? `[宝黄天交割] 我在宝黄天将「${stall.name}」卖予匿名神念「${stall.seller}」，经天灵交割净得 ${price} 块${curKey}。`
       : (isBarter
-        ? `[宝黄天·大千世界交割] 我在宝黄天大千世界与诸天游商「${stall.seller}」以物换物成交：付出${offerStr || '约定奇珍'}${price > 0 ? `并补差 ${price} 块${curKey}` : ''}，换得源自${stall.origin || '异界'}的「${stall.name}」（${stall.light}）并由天灵直交入窍。`
+        ? `[宝黄天·大千世界交割] 我透过唯有自身可触及的大千世界通道，隔界与「${stall.origin || '异界'}」的【${stall.seller}】以物换物成交：付出${offerStr || '约定奇珍'}${price > 0 ? `并补差 ${price} 块${curKey}` : ''}，换得「${stall.name}」（${stall.light}，异界独有奇物，蛊界本土无人知晓亦无人持有）并由天灵直交入窍。`
         : `[宝黄天交割] 我耗费神念在宝黄天与「${stall.seller}」议价成交，支付 ${price} 块${curKey}${barterTxt}，购得「${stall.name}」（${stall.light}）并由天灵直交入窍。`);
     lastDealSummary = note;
 
@@ -1582,8 +1600,8 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       mvBanner.style.background = '#fff5f5';
       mvBanner.style.borderColor = 'rgba(224, 30, 43, 0.22)';
       mvBanner.style.padding = '10px 12px';
-      mvBanner.appendChild(el('strong', '', '大千世界 · 诸天以物换物（原创 / 沙盒线专属）'));
-      mvBanner.appendChild(el('div', 'gz-sub', '连通诸天位面的隐秘摊位，仅认以物换物（可用空窍蛊虫、仓中仙材、财货或福地产出交换，也可补少量仙元石）；输入作品名点「刷新大千奇珍」可搜指定 ACG 奇物。'));
+      mvBanner.appendChild(el('strong', '', '大千世界 · 玩家独享诸天通道（原创 / 沙盒线专属）'));
+      mvBanner.appendChild(el('div', 'gz-sub', '仅你一人可隔界对接各 ACG 世界原著角色以物换物（如大蛇丸、志村团藏、宇智波带土、奇异博士、浦原喜助等）；这些奇物非蛊界产物，蛊界本土无人拥有。搜作品名点「刷新大千奇珍」可匹配对应角色。'));
       listBox.appendChild(mvBanner);
     } else if ((activeCat === 'feed' || activeCat === 'all') && !q && selfFedNotes.length) {
       const noteBox = el('div', 'gz-bht-card');
@@ -1618,7 +1636,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       const head = el('div', 'gz-bht-card-head');
       const titleBox = el('div');
       titleBox.appendChild(el('strong', '', st.name));
-      titleBox.appendChild(el('div', 'gz-sub', `${st.rank} · ${st.seller}`));
+      titleBox.appendChild(el('div', 'gz-sub', st.barterOnly ? `${st.rank} · 跨界交易者：${st.seller}` : `${st.rank} · ${st.seller}`));
       const priceTag = el('span', 'gz-bht-price', st.barterOnly ? '以物换物' : `${st.price} ${st.currency}`);
       if (st.barterOnly) {
         priceTag.style.background = 'rgba(224, 30, 43, 0.10)';
@@ -1648,7 +1666,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
       card.appendChild(el('div', 'gz-sub', st.desc));
 
       const foot = el('div', 'gz-bht-card-foot');
-      foot.appendChild(el('span', 'gz-sub', st.barterOnly ? '诸天验光 · 以物换物' : '天灵验光 · 匿迹议价'));
+      foot.appendChild(el('span', 'gz-sub', st.barterOnly ? '玩家独享通道 · 隔界换物' : '天灵验光 · 匿迹议价'));
       const goBtn = el('button', st.barterOnly ? 'gz-btn is-red' : 'gz-btn is-black', st.barterOnly ? '以物换物 ›' : '神念议价 ›');
       goBtn.type = 'button';
       goBtn.style.minHeight = '30px';
