@@ -5,12 +5,17 @@
  *   底部扁圆悬浮栏、挤压左推留白顶落切页、左侧正红细条四仪抽屉、iOS 液体玻璃知识库与 C1 数据绑定
  */
 import { createKbModal, resolveTopWindow, ensureStylesheetInDoc } from './lib/kb-modal.mjs';
-import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.1.3';
+import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.1.4';
 import { mutateMvuStatData } from './lib/mvu-bridge.mjs';
 import { resolveFangYuanStagePortrait, resolveCharacterPortrait, FANGYUAN_STAGES, FANGYUAN_CLONES } from './lib/portraits.mjs';
 
-const VERSION = '7.1.0';
+const VERSION = '7.1.4';
 const BHT_EARLY_KEY = 'gzr-v7:bht-early-unlock';
+const PALETTE_KEY = 'gzr-v7:palette';
+const PALETTES = [
+  ['porcelain-red', '冷白·正红', '冷白 · 银灰 · 信号正红（默认东方精密白瓷）'],
+  ['mist-forest', '雾绿·森绿', '雾绿 · 森林绿 · 亮绿（清透仙窍生机仪表盘）'],
+];
 const HALO_STYLES = [
   ['大贤者', '史莱姆大贤者风：无机质冷静，「告。……解：……」直给最优解与情报盲区'],
   ['原著智道推演', '《蛊真人》智道推演：念头如电、冷峻克制，直指蛊道生克与利益破绽'],
@@ -59,6 +64,61 @@ function fmt(v, fb = '—') {
 function records(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
   return Object.keys(obj).filter((k) => k !== '$meta').map((key) => ({ key, value: obj[key] }));
+}
+
+function parseDaoCount(val) {
+  const s = String(val || '').replace(/,/g, '');
+  const mWan = s.match(/(\d+(?:\.\d+)?)\s*万/);
+  if (mWan) return Math.round(parseFloat(mWan[1]) * 10000);
+  const mQian = s.match(/(\d+(?:\.\d+)?)\s*千/);
+  if (mQian) return Math.round(parseFloat(mQian[1]) * 1000);
+  const mNum = s.match(/(\d+(?:\.\d+)?)/);
+  return mNum ? Math.round(parseFloat(mNum[1])) : 0;
+}
+
+function daoToCaliperCells(count, totalCells = 24) {
+  if (count <= 0) return 1;
+  const ratio = Math.log10(Math.max(10, count)) / Math.log10(100000);
+  return Math.max(1, Math.min(totalCells, Math.round(ratio * totalCells)));
+}
+
+function bindNeighborBump(container, selector) {
+  if (!container) return;
+  const cards = Array.from(container.querySelectorAll(selector));
+  cards.forEach((card, idx) => {
+    card.classList.add('gz-bumpable');
+    card.addEventListener('click', (e) => {
+      if (e.target && e.target.closest('button, a, input, select, textarea')) return;
+      cards.forEach((c) => c.classList.remove('is-bumping-self', 'is-bumping-prev', 'is-bumping-next'));
+      card.classList.add('is-bumping-self');
+      if (cards[idx - 1]) cards[idx - 1].classList.add('is-bumping-prev');
+      if (cards[idx + 1]) cards[idx + 1].classList.add('is-bumping-next');
+      setTimeout(() => {
+        card.classList.remove('is-bumping-self');
+        if (cards[idx - 1]) cards[idx - 1].classList.remove('is-bumping-prev');
+        if (cards[idx + 1]) cards[idx + 1].classList.remove('is-bumping-next');
+      }, 320);
+    });
+  });
+}
+
+function createOdometerEl(el, valueStr, suffix = '') {
+  const wrap = el('span', 'gz-odo');
+  const chars = String(valueStr || '0').split('');
+  chars.forEach((ch) => {
+    if (/\d/.test(ch)) {
+      const slot = el('span', 'gz-odo-slot');
+      const strip = el('span', 'gz-odo-strip');
+      for (let d = 0; d <= 9; d++) strip.appendChild(el('span', 'gz-odo-digit', String(d)));
+      strip.style.transform = `translate3d(0, ${-Number(ch) * 1.08}em, 0)`;
+      slot.appendChild(strip);
+      wrap.appendChild(slot);
+    } else {
+      wrap.appendChild(el('span', '', ch));
+    }
+  });
+  if (suffix) wrap.appendChild(el('span', 'gz-hero-days-unit', suffix));
+  return wrap;
 }
 
 function parseEssencePct(str) {
@@ -179,6 +239,13 @@ export function mountPanel(options = {}) {
   const root = el('div', 'gz-v6-root');
   root.id = 'gzV6PanelRoot';
   root.setAttribute('data-gz-reduced', 'false');
+  function readSavedPalette() {
+    try {
+      const v = topWin.localStorage.getItem(PALETTE_KEY);
+      return v === 'mist-forest' ? 'mist-forest' : 'porcelain-red';
+    } catch (_) { return 'porcelain-red'; }
+  }
+  root.setAttribute('data-gz-palette', readSavedPalette());
   doc.body.appendChild(root);
 
   const shell = el('dialog', 'gz-overlay-shell');
@@ -323,6 +390,8 @@ export function mountPanel(options = {}) {
     fyStageOverride: '',
     fyStageDrawerOpen: false,
     cloneAddOpen: false,
+    resAddOpen: false,
+    palette: readSavedPalette(),
     tabTimers: [],
     toastTimer: 0,
     destroyed: false,
@@ -439,13 +508,15 @@ export function mountPanel(options = {}) {
   topTabs.setAttribute('role', 'tablist');
 
   const TABS = [
-    ['overview', '命盘中枢'],
-    ['aperture', '福地空窍'],
-    ['clones', '分身状态'],
-    ['rel', '因缘心声'],
-    ['events', '行迹任务'],
-    ['control', '控制中心'],
+    ['overview', '命盘中枢', '〇一', 'is-fx-overview'],
+    ['aperture', '福地空窍', '〇二', 'is-fx-aperture'],
+    ['resources', '资源宝库', '〇三', 'is-fx-resources'],
+    ['clones', '分身状态', '〇四', 'is-fx-clones'],
+    ['rel', '因缘心声', '〇五', 'is-fx-rel'],
+    ['events', '行迹任务', '〇六', 'is-fx-events'],
+    ['control', '控制中心', '〇七', 'is-fx-control'],
   ];
+  const FX_CLASSES = TABS.map((t) => t[3]);
   TABS.forEach(([id, label]) => {
     const b = el('button', 'gz-nav-tab' + (id === 'overview' ? ' is-active' : ''), label);
     b.type = 'button';
@@ -456,6 +527,36 @@ export function mountPanel(options = {}) {
   navLeft.appendChild(topTabs);
 
   const navRight = el('div', 'gz-nav-right');
+  const palBtn = el('button', 'gz-palette-pill');
+  palBtn.type = 'button';
+  palBtn.title = '一键切换「冷白·正红」与「雾绿·森林绿」主题色盘';
+  palBtn.appendChild(el('span', 'gz-palette-swatch'));
+  const palLbl = el('span', '', state.palette === 'mist-forest' ? '雾绿·森绿' : '冷白·正红');
+  palBtn.appendChild(palLbl);
+  function applyPalette(nextPal, broadcast = true) {
+    const pal = nextPal === 'mist-forest' ? 'mist-forest' : 'porcelain-red';
+    state.palette = pal;
+    root.setAttribute('data-gz-palette', pal);
+    palLbl.textContent = pal === 'mist-forest' ? '雾绿·森绿' : '冷白·正红';
+    try { topWin.localStorage.setItem(PALETTE_KEY, pal); } catch (_) {}
+    if (state.data) renderControl(state.data);
+    if (broadcast) {
+      try { topWin.dispatchEvent(new topWin.CustomEvent('gz-v7-palette-changed', { detail: pal })); } catch (_) {}
+    }
+  }
+  palBtn.addEventListener('click', () => {
+    const next = state.palette === 'mist-forest' ? 'porcelain-red' : 'mist-forest';
+    applyPalette(next, true);
+    toast(next === 'mist-forest' ? '已切换为「雾绿 · 森林绿 · 亮绿」主题色盘' : '已切换为「冷白 · 银灰 · 正红」主题色盘');
+  });
+  function onExternalPalette(ev) {
+    const p = ev && ev.detail;
+    if ((p === 'mist-forest' || p === 'porcelain-red') && p !== state.palette) {
+      applyPalette(p, false);
+    }
+  }
+  topWin.addEventListener('gz-v7-palette-changed', onExternalPalette);
+
   const megaBtn = el('button', 'gz-arrow-btn');
   megaBtn.type = 'button';
   megaBtn.setAttribute('aria-expanded', 'false');
@@ -483,7 +584,7 @@ export function mountPanel(options = {}) {
     try { topWin.localStorage.setItem('gzr-v6:hud-mode', 'inline'); } catch (_) {}
     try { topWin.dispatchEvent(new topWin.CustomEvent('gz-v6-hud-mode', { detail: 'inline' })); } catch (_) {}
     close();
-    toast('已切换为跟在聊天后面的楼内冷白状态栏');
+    toast('已切换为跟在聊天后面的楼内状态栏');
   });
 
   const bhtNavBtn = el('button', 'gz-btn is-gold', '宝黄天');
@@ -497,6 +598,7 @@ export function mountPanel(options = {}) {
   closeBtn.type = 'button'; closeBtn.style.minHeight = '30px';
   closeBtn.addEventListener('click', close);
 
+  navRight.appendChild(palBtn);
   navRight.appendChild(bhtNavBtn);
   navRight.appendChild(megaBtn);
   navRight.appendChild(modeInlineBtn);
@@ -552,10 +654,14 @@ export function mountPanel(options = {}) {
     viewEls[id] = v;
   });
 
-  /* ─── 底部扁圆形液体玻璃悬浮状态条（下滑自动出现，手机端自动紧凑短标签全显） ─── */
-  const SHORT_LABELS = { overview: '中枢', aperture: '空窍', clones: '分身', rel: '心声', events: '纪事', control: '控制' };
+  /* ─── 底部扁圆形液体玻璃悬浮状态条（白瓷精密滑块 + 邻键微推 + 手机端紧凑短标签） ─── */
+  const SHORT_LABELS = { overview: '中枢', aperture: '空窍', resources: '资源', clones: '分身', rel: '心声', events: '纪事', control: '控制' };
   const floatDock = el('nav', 'gz-float-dock');
   floatDock.setAttribute('aria-label', '命簿底部悬浮状态栏');
+  const dockTabs = el('div', 'gz-dock-tabs');
+  const dockThumb = el('span', 'gz-dock-thumb');
+  dockTabs.appendChild(dockThumb);
+  const dockBtnList = [];
   TABS.forEach(([id, label]) => {
     const b = el('button', 'gz-dock-btn' + (id === 'overview' ? ' is-active' : ''));
     b.type = 'button';
@@ -564,8 +670,10 @@ export function mountPanel(options = {}) {
     b.appendChild(el('span', 'gz-lbl-full', label));
     b.appendChild(el('span', 'gz-lbl-short', SHORT_LABELS[id] || label));
     b.addEventListener('click', () => switchTab(id, true));
-    floatDock.appendChild(b);
+    dockTabs.appendChild(b);
+    dockBtnList.push(b);
   });
+  floatDock.appendChild(dockTabs);
   floatDock.appendChild(el('span', 'gz-dock-sep'));
   const dockKb = el('button', 'gz-dock-chip');
   dockKb.type = 'button';
@@ -594,12 +702,30 @@ export function mountPanel(options = {}) {
   floatDock.appendChild(dockClose);
   shell.appendChild(floatDock);
 
+  function positionDockThumb(bumpIdx = -1) {
+    const activeBtn = dockBtnList.find((b) => b.dataset.gzTab === state.activeTab) || dockBtnList[0];
+    if (!activeBtn) return;
+    const x = activeBtn.offsetLeft;
+    const w = activeBtn.offsetWidth;
+    if (w > 0) {
+      dockThumb.style.width = w + 'px';
+      dockThumb.style.transform = `translate3d(${x}px, 0, 0)`;
+    }
+    if (bumpIdx >= 0 && root.getAttribute('data-gz-reduced') !== 'true') {
+      dockBtnList.forEach((b) => b.classList.remove('is-bump-l', 'is-bump-r'));
+      if (dockBtnList[bumpIdx - 1]) dockBtnList[bumpIdx - 1].classList.add('is-bump-l');
+      if (dockBtnList[bumpIdx + 1]) dockBtnList[bumpIdx + 1].classList.add('is-bump-r');
+      topWin.setTimeout(() => dockBtnList.forEach((b) => b.classList.remove('is-bump-l', 'is-bump-r')), 260);
+    }
+  }
+
   /* ─── 滚动驱动：Nirvana 头像遮罩压缩 + 顶栏退场 / 底部扁圆悬浮栏弹起 ─── */
   let maskRefs = null;
   function syncDock(force) {
     const show = force || state.dockPinned || vp.scrollTop > 46;
     topAnchor.classList.toggle('is-retracted', show);
     shell.classList.toggle('is-dock-visible', show);
+    if (show) topWin.requestAnimationFrame(() => positionDockThumb(-1));
   }
 
   function onScroll() {
@@ -621,42 +747,66 @@ export function mountPanel(options = {}) {
   }
   vp.addEventListener('scroll', onScroll, { passive: true });
 
-  /* ─── 物理三段切页（受压左推 350ms → 留白 90ms → 顶部弹簧弹落 520ms） ─── */
+  /* ─── 七式高力量感物理推搡切页（方向感知离场 230ms → 留白 40ms → 专属力量入场） ─── */
   function clearTabTimers() { state.tabTimers.forEach((id) => topWin.clearTimeout(id)); state.tabTimers = []; }
-  function highlightTabs(target) {
+  function clearViewAnimClasses(v) {
+    v.classList.remove('is-squash-out', 'is-drop-in', 'is-shove-left', 'is-shove-right', 'is-fx-enter', ...FX_CLASSES);
+  }
+  function highlightTabs(target, bump = false) {
     root.querySelectorAll('[data-gz-tab]').forEach((b) => b.classList.toggle('is-active', b.dataset.gzTab === target));
+    const idx = TABS.findIndex((t) => t[0] === target);
+    topWin.requestAnimationFrame(() => positionDockThumb(bump ? idx : -1));
+  }
+  function makeFolioBanner(tabId, title, subtitle) {
+    const meta = TABS.find((t) => t[0] === tabId) || ['', '', '〇一'];
+    const wrap = el('header', 'gz-folio-banner gz-pitem');
+    wrap.style.setProperty('--pi', '0');
+    const head = el('div', 'gz-folio-head');
+    const kick = el('div', 'gz-folio-kicker');
+    kick.appendChild(el('span', 'gz-red-dot'));
+    kick.appendChild(el('span', '', `卷宗 ${meta[2]} · ${meta[1]}`));
+    head.appendChild(kick);
+    head.appendChild(el('h2', 'gz-folio-title', title));
+    head.appendChild(el('span', 'gz-folio-underline'));
+    if (subtitle) head.appendChild(el('div', 'gz-sub', subtitle));
+    wrap.appendChild(head);
+    return wrap;
   }
   function switchTab(target, fromDock) {
     if (target === state.activeTab) return;
     clearTabTimers();
+    const prevIdx = TABS.findIndex((t) => t[0] === state.activeTab);
+    const nextIdx = TABS.findIndex((t) => t[0] === target);
+    const fxCls = (TABS[nextIdx] && TABS[nextIdx][3]) || 'is-drop-in';
     const outEl = viewEls[state.activeTab];
     const inEl = viewEls[target];
     if (!inEl) return;
     state.activeTab = target;
-    highlightTabs(target);
+    highlightTabs(target, fromDock);
     if (fromDock) { state.dockPinned = true; syncDock(true); }
     else if (target === 'overview') { state.dockPinned = false; }
 
     const maskOffset = (topWin.innerWidth || 1024) <= 640 ? 265 : 465;
     const reduced = root.getAttribute('data-gz-reduced') === 'true';
     if (reduced || !outEl) {
-      Object.values(viewEls).forEach((v) => { v.classList.remove('is-squash-out', 'is-drop-in'); v.hidden = v !== inEl; });
+      Object.values(viewEls).forEach((v) => { clearViewAnimClasses(v); v.hidden = v !== inEl; });
       inEl.querySelectorAll('.gz-reveal').forEach((r) => r.classList.add('is-in'));
       vp.scrollTop = (target === 'overview' && fromDock) ? maskOffset : 0;
       onScroll();
       return;
     }
-    Object.values(viewEls).forEach((v) => v.classList.remove('is-squash-out', 'is-drop-in'));
-    outEl.classList.add('is-squash-out');
-    state.tabTimers.push(topWin.setTimeout(() => { outEl.classList.remove('is-squash-out'); outEl.hidden = true; }, 360));
+    Object.values(viewEls).forEach((v) => clearViewAnimClasses(v));
+    const shoveCls = nextIdx >= prevIdx ? 'is-shove-left' : 'is-shove-right';
+    outEl.classList.add(shoveCls);
+    state.tabTimers.push(topWin.setTimeout(() => { outEl.classList.remove(shoveCls); outEl.hidden = true; }, 235));
     state.tabTimers.push(topWin.setTimeout(() => {
       inEl.hidden = false;
       inEl.querySelectorAll('.gz-reveal').forEach((r) => r.classList.add('is-in'));
       vp.scrollTop = (target === 'overview' && fromDock) ? maskOffset : 0;
       onScroll();
-      inEl.classList.add('is-drop-in');
-      state.tabTimers.push(topWin.setTimeout(() => inEl.classList.remove('is-drop-in'), 660));
-    }, 450));
+      inEl.classList.add('is-fx-enter', fxCls);
+      state.tabTimers.push(topWin.setTimeout(() => inEl.classList.remove('is-fx-enter', fxCls), 780));
+    }, 275));
   }
 
   /* ─── 四仪数据动态组装（左侧正红细条抽屉） ─── */
@@ -799,72 +949,58 @@ export function mountPanel(options = {}) {
 
     const dash = el('section', 'gz-studio-dash gz-reveal');
 
-    // 左栏：核心读数 + 空窍蛊虫遥测表
-    const colL = el('div', 'gz-dash-col gz-pitem'); colL.style.setProperty('--pi', '1');
-    const tele = el('div', 'gz-tele');
-    tele.appendChild(el('div', 'gz-sub', '当前修为、真元与阶段档案'));
-    const digits = el('div', 'gz-tele-digits');
-    [
-      [fmt(cult.境界, '无'), fmt(cult.小境界, '')],
-      [fmt(cult.真元余量, '100%'), '真元'],
-      [String(stage.天数 ?? 1), '天'],
-    ].forEach(([n, u]) => {
-      const sp = el('span');
-      sp.appendChild(el('span', 'gz-tele-num', n));
-      if (u) sp.appendChild(el('span', 'gz-tele-unit', u));
-      digits.appendChild(sp);
-    });
-    tele.appendChild(digits);
+    // 左栏（去重减负 + 瑞士发丝线留白：只放天数、4行关键档与轻量蛊单，不再重复真元%/仙元）
+    const colL = el('div', 'gz-dash-col gz-col-left gz-pitem'); colL.style.setProperty('--pi', '1');
+    const daysWrap = el('div');
+    daysWrap.appendChild(el('div', 'gz-sub', [stage.纪年 || '入世纪年', fmt(cult.境界, '凡人'), fmt(cult.小境界, '')].filter(present).join(' · ')));
+    const daysRow = el('div', 'gz-hero-days');
+    const daysNum = el('div', 'gz-hero-days-num');
+    daysNum.appendChild(createOdometerEl(el, String(stage.天数 ?? 1), ' 天'));
+    daysRow.appendChild(daysNum);
+    daysWrap.appendChild(daysRow);
+    colL.appendChild(daysWrap);
 
-    const metaGrid = el('div', 'gz-tele-meta');
+    const hlKv = el('div', 'gz-hairline-kv');
+    const aptConst = [fmt(id.资质, ''), present(id.体质) && id.体质 !== '无' && id.体质 !== '无特殊体质' ? id.体质 : ''].filter(present).join(' · ') || '—';
     [
-      ['生命层次', cult.生命层次 || '凡人'],
-      ['本命蛊', id.本命蛊 || '无'],
-      ['资质', id.资质 || '—'],
-      ['主修流派', id.流派 || '—'],
-      ['伤势状态', cult.伤势与状态 || '完好'],
-      ['特殊能源', cult.特殊能源 || '无'],
+      ['生命层次', fmt(cult.生命层次, '凡人')],
+      ['本命蛊', fmt(id.本命蛊, '无')],
+      ['资质体质', aptConst],
+      ['主修与状态', [fmt(id.流派, '—'), fmt(cult.伤势与状态, '完好')].join(' · ')],
     ].forEach(([k, val]) => {
-      const kv = el('div', 'gz-tele-kv');
-      kv.appendChild(el('span', '', k));
-      kv.appendChild(el('b', '', fmt(val)));
-      metaGrid.appendChild(kv);
+      const r = el('div', 'gz-hairline-row');
+      r.appendChild(el('span', '', k));
+      r.appendChild(el('b', '', val));
+      hlKv.appendChild(r);
     });
-    tele.appendChild(metaGrid);
-    colL.appendChild(tele);
+    colL.appendChild(hlKv);
 
-    const tblCard = el('div', 'gz-glass-card');
-    const tblTop = el('div'); tblTop.style.display = 'flex'; tblTop.style.justifyContent = 'space-between'; tblTop.style.alignItems = 'center';
-    tblTop.appendChild(el('strong', '', '空窍蛊虫遥测'));
-    tblTop.appendChild(el('span', 'gz-sub', `共 ${gus.length} 只`));
-    tblCard.appendChild(tblTop);
-    const tbl = el('table', 'gz-mini-tbl');
-    const thead = el('thead');
-    const htr = el('tr');
-    ['蛊名', '转数', '道系', '状态'].forEach((h) => htr.appendChild(el('th', '', h)));
-    thead.appendChild(htr); tbl.appendChild(thead);
-    const tbody = el('tbody');
+    const guQuick = el('div', 'gz-gu-quick');
+    const gqHead = el('div', 'gz-gu-quick-head');
+    gqHead.appendChild(el('strong', '', '空窍核心蛊'));
+    gqHead.appendChild(el('span', 'gz-sub', `共 ${gus.length} 只`));
+    guQuick.appendChild(gqHead);
     if (gus.length) {
-      gus.slice(0, 7).forEach((g) => {
-        const tr = el('tr');
+      gus.slice(0, 5).forEach((g) => {
         const st = (g.value && g.value.状态) || '活跃';
-        tr.appendChild(el('td', '', g.key));
-        tr.appendChild(el('td', '', (g.value && g.value.转数) || '—'));
-        tr.appendChild(el('td', '', (g.value && (g.value.流派 || g.value.道系)) || '—'));
-        const tdSt = el('td', bugStatusTone(st) ? 'gz-val-red' : '', st);
-        tr.appendChild(tdSt);
-        tbody.appendChild(tr);
+        const rowBtn = el('button', 'gz-gu-quick-row');
+        rowBtn.type = 'button';
+        const nm = el('span', 'gz-gu-quick-name');
+        nm.appendChild(el('span', 'gz-gu-dot' + (/活跃/.test(st) ? ' is-accent' : '')));
+        nm.appendChild(doc.createTextNode(g.key));
+        rowBtn.appendChild(nm);
+        rowBtn.appendChild(el('span', 'gz-sub', [(g.value && g.value.转数) || '', st].filter(Boolean).join(' · ')));
+        rowBtn.addEventListener('click', () => switchTab('aperture', false));
+        guQuick.appendChild(rowBtn);
       });
     } else {
-      const tr = el('tr'); const td = el('td', 'gz-sub', '空窍暂无登记蛊虫'); td.colSpan = 4; tr.appendChild(td); tbody.appendChild(tr);
+      guQuick.appendChild(el('div', 'gz-sub', '空窍暂无登记蛊虫'));
     }
-    tbl.appendChild(tbody);
-    tblCard.appendChild(tbl);
-    colL.appendChild(tblCard);
+    colL.appendChild(guQuick);
     dash.appendChild(colL);
 
-    // 中栏：玩家/默认立绘（随本地/Persona 头像双同步柔边融底） + 左侧信号正红细长条收纳四仪
-    const colC = el('div', 'gz-center-stage gz-pitem'); colC.style.setProperty('--pi', '2');
+    // 中栏：玩家/默认立绘（随本地/Persona 头像双同步柔边融底） + 左侧强调色细长条收纳四仪
+    const colC = el('div', 'gz-center-stage gz-col-center gz-pitem'); colC.style.setProperty('--pi', '2');
     const fig = el('img', 'gz-center-figure' + (av.isCustom ? ' is-custom-avatar' : ''));
     fig.src = av.center;
     fig.alt = (id.姓名 || '主角') + '中枢主视觉';
@@ -923,18 +1059,19 @@ export function mountPanel(options = {}) {
     colC.appendChild(railDock);
     dash.appendChild(colC);
 
-    // 右栏：空窍真元环形表 + 资源/特殊能源仪表
-    const colR = el('div', 'gz-dash-col gz-pitem'); colR.style.setProperty('--pi', '3');
+    // 右栏：保留并升华纯白瓷双卡（空窍真元环形表 + 资源宝库快捷账目）
+    const colR = el('div', 'gz-dash-col gz-col-right gz-pitem'); colR.style.setProperty('--pi', '3');
     const pct = parseEssencePct(cult.真元余量);
     const g1 = el('div', 'gz-glass-card');
     const g1Top = el('div'); g1Top.style.display = 'flex'; g1Top.style.justifyContent = 'space-between'; g1Top.style.alignItems = 'center';
-    g1Top.appendChild(el('strong', '', '空窍真元与能源状态'));
+    g1Top.appendChild(el('strong', '', '空窍真元与能源'));
     g1Top.appendChild(el('span', 'gz-pill-tag', cult.真元 || cult.仙元 || '空窍'));
     g1.appendChild(g1Top);
 
     const g1Row = el('div'); g1Row.style.display = 'flex'; g1Row.style.justifyContent = 'space-between'; g1Row.style.alignItems = 'center'; g1Row.style.gap = '12px';
     const g1L = el('div');
-    const bigPct = el('div', '', fmt(cult.真元余量, pct + '%')); bigPct.style.fontSize = '26px'; bigPct.style.fontWeight = '500';
+    const bigPct = el('div', 'gz-big-readout');
+    bigPct.appendChild(createOdometerEl(el, String(Math.round(pct)), '%'));
     g1L.appendChild(bigPct);
     g1L.appendChild(el('div', 'gz-sub', '仙元储备：' + fmt(cult.仙元储备, '无')));
     if (present(cult.特殊能源) && cult.特殊能源 !== '无') {
@@ -944,35 +1081,43 @@ export function mountPanel(options = {}) {
     }
     const svgNS = 'http://www.w3.org/2000/svg';
     const ring = doc.createElementNS(svgNS, 'svg');
-    ring.setAttribute('viewBox', '0 0 80 80'); ring.style.width = '72px'; ring.style.height = '72px'; ring.style.flex = '0 0 auto';
+    ring.setAttribute('viewBox', '0 0 80 80'); ring.style.width = '74px'; ring.style.height = '74px'; ring.style.flex = '0 0 auto';
     const cBg = doc.createElementNS(svgNS, 'circle');
     cBg.setAttribute('cx', '40'); cBg.setAttribute('cy', '40'); cBg.setAttribute('r', '32');
-    cBg.setAttribute('fill', 'none'); cBg.setAttribute('stroke', '#dce2e7'); cBg.setAttribute('stroke-width', '5');
+    cBg.setAttribute('fill', 'none'); cBg.setAttribute('stroke', 'var(--gz-silver)'); cBg.setAttribute('stroke-width', '5');
     const cFg = doc.createElementNS(svgNS, 'circle');
     cFg.setAttribute('cx', '40'); cFg.setAttribute('cy', '40'); cFg.setAttribute('r', '32');
-    cFg.setAttribute('fill', 'none'); cFg.setAttribute('stroke', '#111318'); cFg.setAttribute('stroke-width', '5');
+    cFg.setAttribute('fill', 'none'); cFg.setAttribute('stroke', 'var(--gz-accent)'); cFg.setAttribute('stroke-width', '5.5');
     cFg.setAttribute('stroke-dasharray', '201');
     cFg.setAttribute('stroke-dashoffset', String(Math.round(201 * (1 - pct / 100))));
     cFg.setAttribute('stroke-linecap', 'round'); cFg.setAttribute('transform', 'rotate(-90 40 40)');
     const cDot = doc.createElementNS(svgNS, 'circle');
-    cDot.setAttribute('cx', '40'); cDot.setAttribute('cy', '8'); cDot.setAttribute('r', '3.5'); cDot.setAttribute('fill', '#e01e2b');
+    cDot.setAttribute('cx', '40'); cDot.setAttribute('cy', '8'); cDot.setAttribute('r', '3.5'); cDot.setAttribute('fill', 'var(--gz-accent)');
     ring.appendChild(cBg); ring.appendChild(cFg); ring.appendChild(cDot);
     g1Row.appendChild(g1L); g1Row.appendChild(ring);
     g1.appendChild(g1Row);
     colR.appendChild(g1);
 
+    const matCount = records(res.材料).length;
+    const goodsCount = records(res.财货).length;
     const g2 = el('div', 'gz-glass-card');
-    const g2Top = el('div'); g2Top.style.display = 'flex'; g2Top.style.justifyContent = 'space-between'; g2Top.style.alignItems = 'center';
-    g2Top.appendChild(el('strong', '', '元石、仙元石与战力定位'));
-    g2Top.appendChild(el('span', 'gz-pill-tag is-red', state.isLatest ? '实时账目' : '历史快照'));
+    const g2Top = el('div'); g2Top.style.display = 'flex'; g2Top.style.justifyContent = 'space-between'; g2Top.style.alignItems = 'center'; g2Top.style.gap = '6px';
+    g2Top.appendChild(el('strong', '', '元石与资源账目'));
+    const goVault = el('button', 'gz-btn', '资源宝库 ›');
+    goVault.type = 'button'; goVault.style.minHeight = '24px'; goVault.style.padding = '1px 9px'; goVault.style.fontSize = '11px';
+    goVault.addEventListener('click', () => switchTab('resources', false));
+    g2Top.appendChild(goVault);
     g2.appendChild(g2Top);
-    const bigRes = el('div', '', String(res.元石 ?? 0) + ' 元石'); bigRes.style.fontSize = '24px'; bigRes.style.fontWeight = '500';
+    const bigRes = el('div', 'gz-big-readout');
+    bigRes.appendChild(createOdometerEl(el, String(res.元石 ?? 0), ' 元石'));
     g2.appendChild(bigRes);
-    g2.appendChild(el('div', 'gz-sub', `仙元石 ${res.仙元石 ?? 0} · ${fmt(cult.战力评估, '战力待定')}`));
+    g2.appendChild(el('div', 'gz-sub', `仙元石 ${res.仙元石 ?? 0} · 材料 ${matCount} · 财货 ${goodsCount}`));
+    if (present(res.元泉)) g2.appendChild(el('div', 'gz-sub', `元泉：${res.元泉}`));
     const waves = el('div', 'gz-wave-bars');
     [34, 52, 80, 46, 68, 92, 38, 60, 74, 48, 64, 44, 86, 56].forEach((h, i) => {
-      const b = el('span', 'gz-wave-bar' + ([2, 5, 8, 12].includes(i) ? ' is-red' : ([4, 10].includes(i) ? ' is-dark' : '')));
+      const b = el('span', 'gz-wave-bar' + ([2, 5, 8, 12].includes(i) ? ' is-red' : ([4, 10].includes(i) ? ' is-mid' : '')));
       b.style.height = h + '%';
+      b.style.setProperty('--bi', String(i));
       waves.appendChild(b);
     });
     g2.appendChild(waves);
@@ -983,7 +1128,7 @@ export function mountPanel(options = {}) {
     // 若为蛊仙/拥有福地洞天，在中枢直接展示「福地/洞天状态」专卡 + 宝黄天快捷入口
     const ap = sd.窍藏 || {};
     if (isImmortalState(sd)) {
-      const blSec = el('section', 'gz-glass-card gz-reveal gz-pitem'); blSec.style.setProperty('--pi', '4');
+      const blSec = el('section', 'gz-glass-card gz-reveal gz-row-foot gz-pitem'); blSec.style.setProperty('--pi', '4');
       const blTop = el('div'); blTop.style.display = 'flex'; blTop.style.justifyContent = 'space-between'; blTop.style.alignItems = 'center'; blTop.style.flexWrap = 'wrap'; blTop.style.gap = '8px';
       const blTitle = el('div'); blTitle.style.display = 'flex'; blTitle.style.alignItems = 'center'; blTitle.style.gap = '8px';
       blTitle.appendChild(el('strong', '', `福地 / 洞天状态 · ${fmt(ap.名称, fmt(ap.类型, '仙窍'))}`));
@@ -1050,7 +1195,7 @@ export function mountPanel(options = {}) {
 
     // 流派境界 + 快捷行动
     const ins = records(sd.流派境界);
-    const sec2 = el('section', 'gz-glass-card gz-reveal gz-pitem'); sec2.style.setProperty('--pi', '4');
+    const sec2 = el('section', 'gz-glass-card gz-reveal gz-row-foot gz-pitem'); sec2.style.setProperty('--pi', '4');
     const s2Top = el('div'); s2Top.style.display = 'flex'; s2Top.style.justifyContent = 'space-between'; s2Top.style.flexWrap = 'wrap'; s2Top.style.gap = '8px';
     s2Top.appendChild(el('strong', '', '流派境界与快捷行动'));
     s2Top.appendChild(el('span', 'gz-sub', '当前阶段：' + fmt(stage.当前阶段, '01_卷1上·重生蛰伏')));
@@ -1078,16 +1223,19 @@ export function mountPanel(options = {}) {
     bindReveals(v);
   }
 
-  /* ─── 渲染分区 2：福地 / 空窍蛊藏（完整福地状态、蛊虫、杀招核验推演、道痕、仙蛊屋与产出） ─── */
+  /* ─── 渲染分区 2：福地 / 空窍蛊藏（24 格游标卡尺道痕仪 + 蛊虫/杀招核验推演 + 邻卡微推） ─── */
   function renderAperture(sd) {
     const v = viewEls.aperture; v.replaceChildren();
     const body = el('div', 'gz-panel-body');
-    const cult = sd.修为 || {}, ap = sd.窍藏 || {}, res = sd.资源 || {};
+    const id = sd.身份 || {}, cult = sd.修为 || {}, ap = sd.窍藏 || {}, res = sd.资源 || {};
     const gus = records(sd.持有蛊虫), kms = records(sd.杀招), marks = records(ap.道痕);
-    const houses = records(ap.仙蛊屋), prods = records(ap.福地产出), mats = records(res.材料);
+    const houses = records(ap.仙蛊屋), prods = records(ap.福地产出), mats = records(res.材料), goods = records(res.财货);
     const imm = isImmortalState(sd);
 
-    const headCard = el('section', 'gz-glass-card gz-pitem'); headCard.style.setProperty('--pi', '0');
+    body.appendChild(makeFolioBanner('aperture', imm ? `${fmt(ap.名称, fmt(ap.类型, '仙窍'))} · 福地空窍` : '空窍蛊藏与杀招',
+      '24 格精密游标刻度道痕仪 · 点击蛊虫卡可体验邻卡微推 · 完整元泉/材料/财货见「资源宝库」'));
+
+    const headCard = el('section', 'gz-glass-card gz-pitem'); headCard.style.setProperty('--pi', '1');
     const top = el('div'); top.style.display = 'flex'; top.style.justifyContent = 'space-between'; top.style.flexWrap = 'wrap'; top.style.gap = '8px'; top.style.alignItems = 'center';
     top.appendChild(el('strong', '', imm ? `福地 / 洞天全景 · ${fmt(ap.名称, fmt(ap.类型, '仙窍'))}${present(ap.品阶) ? '（' + ap.品阶 + '）' : ''}` : `${ap.类型 || '空窍'}概况 · ${fmt(ap.概况, '凡人空窍')}`));
     top.appendChild(el('span', 'gz-pill-tag', `真元 ${fmt(cult.真元余量, '100%')} · 仙元 ${fmt(cult.仙元储备, '无')}`));
@@ -1112,15 +1260,62 @@ export function mountPanel(options = {}) {
     if (present(cult.特殊能源) && cult.特殊能源 !== '无') {
       headCard.appendChild(el('div', 'gz-pill-tag is-red', '特殊/二创能源：' + cult.特殊能源));
     }
+    headCard.appendChild(el('span', 'gz-embed-seam'));
     body.appendChild(headCard);
 
-    // 蛊虫列表
+    // 24 格精密游标刻度道痕可视化（主修高亮强调色，副修冷银灰离散刻格，绝无黑红渐变）
+    if (marks.length) {
+      const mSec = el('section', 'gz-glass-card gz-pitem'); mSec.style.setProperty('--pi', '2');
+      const mTop = el('div'); mTop.style.display = 'flex'; mTop.style.justifyContent = 'space-between'; mTop.style.alignItems = 'center'; mTop.style.flexWrap = 'wrap'; mTop.style.gap = '8px';
+      const isSupreme = /至尊仙/.test(String(id.体质 || '') + String(ap.品阶 || '') + String(ap.类型 || ''));
+      mTop.appendChild(el('strong', '', '道痕底蕴 · 24 格游标刻度仪'));
+      mTop.appendChild(el('span', 'gz-pill-tag', isSupreme ? '至尊仙窍 · 非互斥道痕' : '百条增一成 · 千条增一倍'));
+      mSec.appendChild(mTop);
+
+      const parsedMarks = marks.map((m) => ({ key: m.key, raw: fmt(m.value), count: parseDaoCount(m.value) }));
+      parsedMarks.sort((a, b) => b.count - a.count);
+      const primarySchool = String(id.流派 || '');
+      const list = el('div', 'gz-caliper-list');
+      parsedMarks.forEach((m, rowIdx) => {
+        const isPrimary = rowIdx === 0 || (primarySchool && primarySchool.includes(m.key));
+        const cellsOn = daoToCaliperCells(m.count, 24);
+        const ampPct = m.count > 0 ? Math.round(m.count / 10) : 0;
+        const row = el('div', 'gz-caliper-row');
+        const head = el('div', 'gz-caliper-head');
+        const nm = el('span', 'gz-caliper-name');
+        nm.appendChild(el('span', 'gz-gu-dot' + (isPrimary ? ' is-accent' : '')));
+        nm.appendChild(doc.createTextNode(`${m.key}${isPrimary ? '（主修）' : ''}`));
+        const meta = el('span', 'gz-caliper-meta');
+        meta.appendChild(doc.createTextNode(m.raw));
+        if (ampPct > 0) meta.appendChild(el('span', 'gz-caliper-amp', `+${ampPct}% 增幅`));
+        head.appendChild(nm); head.appendChild(meta);
+        row.appendChild(head);
+
+        const cells = el('div', 'gz-caliper-cells');
+        for (let ci = 0; ci < 24; ci++) {
+          const cell = el('span', 'gz-caliper-cell' + (ci < cellsOn ? (isPrimary ? ' is-on-primary' : ' is-on-silver') : ''));
+          cell.style.setProperty('--row-i', String(rowIdx));
+          cell.style.setProperty('--cell-i', String(ci));
+          cells.appendChild(cell);
+        }
+        row.appendChild(cells);
+        list.appendChild(row);
+      });
+      mSec.appendChild(list);
+      const ruler = el('div', 'gz-caliper-ruler');
+      ['0', '100（+10%）', '1,000（×2）', '10,000（七转）', '100,000+（八转/尊）'].forEach((t) => ruler.appendChild(el('span', '', t)));
+      mSec.appendChild(ruler);
+      mSec.appendChild(el('span', 'gz-embed-seam'));
+      body.appendChild(mSec);
+    }
+
+    // 蛊虫列表（支持点击邻卡物理推搡微震）
     const gGrid = el('div', 'gz-grid-2');
     if (gus.length) {
       gus.forEach((g, idx) => {
         const val = g.value && typeof g.value === 'object' ? g.value : {};
         const st = val.状态 || '活跃';
-        const card = el('article', 'gz-glass-card gz-pitem'); card.style.setProperty('--pi', String(Math.min(6, idx + 1)));
+        const card = el('article', 'gz-glass-card gz-pitem'); card.style.setProperty('--pi', String(Math.min(6, idx + 2)));
         const h = el('div'); h.style.display = 'flex'; h.style.justifyContent = 'space-between'; h.style.alignItems = 'center'; h.style.gap = '8px';
         h.appendChild(el('strong', '', g.key));
         h.appendChild(el('span', 'gz-pill-tag ' + bugStatusTone(st), st));
@@ -1128,8 +1323,10 @@ export function mountPanel(options = {}) {
         card.appendChild(el('div', 'gz-sub', [val.转数, val.流派 || val.道系, val.类型, val.定位, val.存放 ? ('存放：' + val.存放) : ''].filter(present).join(' · ')));
         if (present(val.能力)) card.appendChild(el('div', '', val.能力));
         if (present(val.代价)) card.appendChild(el('div', 'gz-sub', '代价：' + val.代价));
+        card.appendChild(el('span', 'gz-embed-seam'));
         gGrid.appendChild(card);
       });
+      bindNeighborBump(gGrid, 'article.gz-glass-card');
     } else {
       gGrid.appendChild(el('div', 'gz-glass-card gz-sub', '当前空窍尚无登记蛊虫。'));
     }
@@ -1164,29 +1361,193 @@ export function mountPanel(options = {}) {
         kGrid.appendChild(card);
       });
       kSec.appendChild(kGrid);
+      kSec.appendChild(el('span', 'gz-embed-seam'));
       body.appendChild(kSec);
     }
 
-    if (marks.length) {
-      const mSec = el('section', 'gz-glass-card gz-pitem'); mSec.style.setProperty('--pi', '6');
-      mSec.appendChild(el('strong', '', '道痕底蕴'));
-      const g4 = el('div', 'gz-grid-4');
-      marks.forEach((m) => {
-        const p = el('div', 'gz-metric-pill');
-        p.appendChild(el('strong', '', fmt(m.value)));
-        p.appendChild(el('span', 'gz-sub', m.key));
-        g4.appendChild(p);
+    // 底部快捷跳转完整资源宝库
+    const resShortcut = el('section', 'gz-glass-card gz-pitem'); resShortcut.style.setProperty('--pi', '6');
+    const rsTop = el('div'); rsTop.style.display = 'flex'; rsTop.style.justifyContent = 'space-between'; rsTop.style.alignItems = 'center'; rsTop.style.flexWrap = 'wrap'; rsTop.style.gap = '8px';
+    rsTop.appendChild(el('div', '', `仙蛊屋 ${houses.length} · 福地产出 ${prods.length} · 材料 ${mats.length} · 财货与秘方 ${goods.length}`));
+    const rsBtn = el('button', 'gz-btn is-red', '前往「资源宝库」全览 ›');
+    rsBtn.type = 'button'; rsBtn.style.minHeight = '28px';
+    rsBtn.addEventListener('click', () => switchTab('resources', false));
+    rsTop.appendChild(rsBtn);
+    resShortcut.appendChild(rsTop);
+    body.appendChild(resShortcut);
+
+    v.appendChild(body);
+  }
+
+  /* ─── 渲染分区 3：独立「资源宝库」（元石 / 仙元石 / 元泉 / 材料 / 财货与大千奇物 / 仙蛊屋 / 福地产出 + 手动登记） ─── */
+  function renderResources(sd) {
+    const v = viewEls.resources; v.replaceChildren();
+    const body = el('div', 'gz-panel-body');
+    const res = sd.资源 || {}, ap = sd.窍藏 || {};
+    const mats = records(res.材料), goods = records(res.财货);
+    const prods = records(ap.福地产出), houses = records(ap.仙蛊屋);
+    const canBht = canOpenTreasure(sd);
+
+    body.appendChild(makeFolioBanner('resources', '资源宝库与随身行囊',
+      '汇总元石、仙元石、元泉、仓中材料、宝黄天秘方财货（含大千世界奇物）与福地资源点'));
+
+    // 1. 森林绿 / 白瓷高光资产总览横幅
+    const banner = el('section', 'gz-vault-banner gz-pitem'); banner.style.setProperty('--pi', '1');
+    const kpis = el('div', 'gz-vault-banner-kpis');
+    const k1 = el('div', 'gz-vault-kpi');
+    k1.appendChild(el('span', '', '可用元石'));
+    const k1v = el('strong', '', String(res.元石 ?? 0)); k1v.appendChild(el('em', '', '块'));
+    k1.appendChild(k1v);
+    const k2 = el('div', 'gz-vault-kpi');
+    k2.appendChild(el('span', '', '仙元石储备'));
+    const k2v = el('strong', '', String(res.仙元石 ?? 0)); k2v.appendChild(el('em', '', '块'));
+    k2.appendChild(k2v);
+    const k3 = el('div', 'gz-vault-kpi');
+    k3.appendChild(el('span', '', '仓中材料 / 财货'));
+    const k3v = el('strong', '', `${mats.length} / ${goods.length}`); k3v.appendChild(el('em', '', '件'));
+    k3.appendChild(k3v);
+    kpis.appendChild(k1); kpis.appendChild(k2); kpis.appendChild(k3);
+
+    const bActs = el('div'); bActs.style.display = 'flex'; bActs.style.gap = '8px'; bActs.style.flexWrap = 'wrap';
+    const addResToggle = el('button', 'gz-btn', state.resAddOpen ? '收起登记栏' : '＋ 登记资源/财货');
+    addResToggle.type = 'button';
+    addResToggle.addEventListener('click', () => { state.resAddOpen = !state.resAddOpen; renderResources(state.data || {}); });
+    const goBht = el('button', 'gz-btn is-red', canBht ? '进宝黄天采买 ↗' : '去控制中心解锁宝黄天');
+    goBht.type = 'button';
+    goBht.addEventListener('click', () => {
+      if (canBht) treasure.open(state.data, 'market');
+      else switchTab('control', false);
+    });
+    bActs.appendChild(addResToggle); bActs.appendChild(goBht);
+    banner.appendChild(kpis); banner.appendChild(bActs);
+    body.appendChild(banner);
+
+    // 手动登记资源/材料/财货/元泉（直接写回 MVU /资源）
+    if (state.resAddOpen) {
+      const formCard = el('section', 'gz-glass-card gz-pitem'); formCard.style.setProperty('--pi', '1');
+      formCard.appendChild(el('strong', '', '手动登记 / 补充随身资源（实时写回 /资源）'));
+      const fGrid = el('div', 'gz-cr-form-grid');
+      const kindSel = el('select', 'gz-cr-select');
+      [['goods', '随身财货 / 秘方与道具（/资源/财货）'], ['material', '仓中材料 / 仙材（/资源/材料）'], ['spring', '更新元泉（/资源/元泉）']].forEach(([val, lbl]) => {
+        const opt = doc.createElement('option'); opt.value = val; opt.textContent = lbl; kindSel.appendChild(opt);
       });
-      mSec.appendChild(g4);
-      body.appendChild(mSec);
+      const inName = el('input', 'gz-cr-input-rect'); inName.placeholder = '名称（如：千年魂木 / 血道秘卷 / 家族中型元泉）';
+      const inVal = el('input', 'gz-cr-input-rect'); inVal.placeholder = '数量或说明（如：3斤 / 记有六转残方，更新元泉可留空）';
+      fGrid.appendChild(kindSel); fGrid.appendChild(inName); fGrid.appendChild(inVal);
+      formCard.appendChild(fGrid);
+      const saveBtn = el('button', 'gz-btn is-red', '写入当前存档 /资源');
+      saveBtn.type = 'button'; saveBtn.style.justifySelf = 'start';
+      saveBtn.addEventListener('click', async () => {
+        const nm = String(inName.value || '').trim();
+        if (!nm) { toast('请先输入资源名称', true); return; }
+        const val = String(inVal.value || '').trim();
+        const knd = kindSel.value;
+        const r = await mutateMvuStatData(topWin, (s) => {
+          if (!s.资源 || typeof s.资源 !== 'object') s.资源 = { 元石: 0, 仙元石: 0, 元泉: '', 材料: {}, 财货: {} };
+          if (knd === 'spring') {
+            s.资源.元泉 = nm;
+          } else if (knd === 'material') {
+            if (!s.资源.材料 || typeof s.资源.材料 !== 'object') s.资源.材料 = {};
+            s.资源.材料[nm] = val || '1份';
+          } else {
+            if (!s.资源.财货 || typeof s.资源.财货 !== 'object') s.资源.财货 = {};
+            s.资源.财货[nm] = val || '随身持物';
+          }
+        }, { messageId: state.messageId, fallbackData: state.data });
+        if (r.statData) state.data = r.statData;
+        state.resAddOpen = false;
+        toast(r.ok ? `已登记「${nm}」并同步存档` : `已登记「${nm}」（本地预览）`);
+        renderAll();
+      });
+      formCard.appendChild(saveBtn);
+      body.appendChild(formCard);
     }
 
-    if (houses.length || prods.length || mats.length) {
-      const prodSec = el('section', 'gz-glass-card gz-pitem'); prodSec.style.setProperty('--pi', '6');
-      prodSec.appendChild(el('strong', '', '仙蛊屋 · 福地产出与仓中仙材'));
+    // 2. 四列上白下淡斜纹呼吸指标卡（致敬雾绿参考图底部四联卡结构）
+    const statGrid = el('div', 'gz-res-stat-grid gz-pitem'); statGrid.style.setProperty('--pi', '2');
+    [
+      ['元石储备', String(res.元石 ?? 0), '凡俗流通与商队结算'],
+      ['仙元石', String(res.仙元石 ?? 0), '蛊仙交易硬通货'],
+      ['元泉', fmt(res.元泉, '暂无'), '家族或福地元气泉眼'],
+      ['宝库藏品', `${mats.length + goods.length} 件`, `材料 ${mats.length} · 财货 ${goods.length}`],
+    ].forEach(([lbl, val, sub], idx) => {
+      const c = el('article', 'gz-res-stat-card');
+      c.style.setProperty('--si', String(idx));
+      const top = el('div', 'gz-res-stat-top');
+      top.appendChild(el('span', '', lbl));
+      top.appendChild(el('span', 'gz-gu-dot' + (idx < 2 ? ' is-accent' : '')));
+      const bot = el('div', 'gz-res-stat-bot');
+      const vEl = el('div', 'gz-res-stat-val', val);
+      if (String(val).length > 9) vEl.style.fontSize = '15.5px';
+      bot.appendChild(vEl);
+      bot.appendChild(el('div', 'gz-res-stat-sub', sub));
+      c.appendChild(top); c.appendChild(bot);
+      statGrid.appendChild(c);
+    });
+    bindNeighborBump(statGrid, '.gz-res-stat-card');
+    body.appendChild(statGrid);
+
+    // 3. 随身财货 · 秘方道具与大千世界奇物（全面补齐此前未展示的 /资源/财货）
+    const goodsSec = el('section', 'gz-glass-card gz-pitem'); goodsSec.style.setProperty('--pi', '3');
+    const gHead = el('div'); gHead.style.display = 'flex'; gHead.style.justifyContent = 'space-between'; gHead.style.alignItems = 'center'; gHead.style.flexWrap = 'wrap'; gHead.style.gap = '8px';
+    gHead.appendChild(el('strong', '', `随身财货 · 秘方道具与奇物 (${goods.length})`));
+    gHead.appendChild(el('span', 'gz-sub', '宝黄天拍得的秘方、奇物与大千世界藏品均自动同步至此'));
+    goodsSec.appendChild(gHead);
+    if (goods.length) {
+      const gList = el('div', 'gz-res-item-grid');
+      goods.forEach((g) => {
+        const it = el('article', 'gz-res-item');
+        const ih = el('div', 'gz-res-item-head');
+        ih.appendChild(el('strong', '', g.key));
+        const isMvItem = /大千|诸天|漫威|火影|等价[五六七八]转/.test(fmt(g.value, ''));
+        ih.appendChild(el('span', 'gz-pill-tag' + (isMvItem ? ' is-red' : ''), isMvItem ? '大千奇物' : '财货/秘方'));
+        it.appendChild(ih);
+        it.appendChild(el('div', 'gz-res-item-desc', fmt(g.value, '随身持物')));
+        gList.appendChild(it);
+      });
+      bindNeighborBump(gList, '.gz-res-item');
+      goodsSec.appendChild(gList);
+    } else {
+      goodsSec.appendChild(el('div', 'gz-sub', '当前暂无登记财货、秘方或大千奇物；通过剧情获得、宝黄天成交或点上方「＋ 登记资源/财货」即可记入。'));
+    }
+    body.appendChild(goodsSec);
+
+    // 4. 仓中材料与仙材
+    const matSec = el('section', 'gz-glass-card gz-pitem'); matSec.style.setProperty('--pi', '4');
+    matSec.appendChild(el('strong', '', `仓中材料与炼蛊仙材 (${mats.length})`));
+    if (mats.length) {
+      const mList = el('div', 'gz-res-item-grid');
+      mats.forEach((m) => {
+        const it = el('article', 'gz-res-item');
+        const ih = el('div', 'gz-res-item-head');
+        ih.appendChild(el('strong', '', m.key));
+        ih.appendChild(el('span', 'gz-pill-tag', fmt(m.value, '1')));
+        it.appendChild(ih);
+        mList.appendChild(it);
+      });
+      bindNeighborBump(mList, '.gz-res-item');
+      matSec.appendChild(mList);
+    } else {
+      matSec.appendChild(el('div', 'gz-sub', '当前仓中暂无登记材料与仙材。'));
+    }
+    body.appendChild(matSec);
+
+    // 5. 福地产出与仙蛊屋
+    if (prods.length || houses.length) {
+      const apSec = el('section', 'gz-glass-card gz-pitem'); apSec.style.setProperty('--pi', '5');
+      apSec.appendChild(el('strong', '', '仙窍产业 · 福地产出与仙蛊屋'));
       const pg2 = el('div', 'gz-grid-2');
+      if (prods.length) {
+        const pc = el('div', 'gz-glass-card'); pc.style.padding = '13px 15px';
+        pc.appendChild(el('strong', '', `福地资源点与产出 (${prods.length})`));
+        prods.forEach((p) => {
+          const pv = p.value && typeof p.value === 'object' ? [p.value.周期, p.value.状态, p.value.备注].filter(present).join(' · ') : fmt(p.value, '');
+          pc.appendChild(el('div', 'gz-sub', `${p.key}${pv ? '：' + pv : ''}`));
+        });
+        pg2.appendChild(pc);
+      }
       if (houses.length) {
-        const hc = el('div', 'gz-glass-card'); hc.style.padding = '12px 14px';
+        const hc = el('div', 'gz-glass-card'); hc.style.padding = '13px 15px';
         hc.appendChild(el('strong', '', `仙蛊屋 (${houses.length})`));
         houses.forEach((h) => {
           const hv = h.value && typeof h.value === 'object' ? [h.value.转数, h.value.状态, h.value.能力].filter(present).join(' · ') : fmt(h.value, '');
@@ -1194,23 +1555,8 @@ export function mountPanel(options = {}) {
         });
         pg2.appendChild(hc);
       }
-      if (prods.length) {
-        const pc = el('div', 'gz-glass-card'); pc.style.padding = '12px 14px';
-        pc.appendChild(el('strong', '', `福地资源产出 (${prods.length})`));
-        prods.forEach((p) => {
-          const pv = p.value && typeof p.value === 'object' ? [p.value.周期, p.value.状态, p.value.备注].filter(present).join(' · ') : fmt(p.value, '');
-          pc.appendChild(el('div', 'gz-sub', `${p.key}${pv ? '：' + pv : ''}`));
-        });
-        pg2.appendChild(pc);
-      }
-      if (mats.length) {
-        const mc = el('div', 'gz-glass-card'); mc.style.padding = '12px 14px';
-        mc.appendChild(el('strong', '', `仓中仙材与食料 (${mats.length})`));
-        mats.forEach((m) => mc.appendChild(el('div', 'gz-sub', `${m.key}：${fmt(m.value, '1')}`)));
-        pg2.appendChild(mc);
-      }
-      prodSec.appendChild(pg2);
-      body.appendChild(prodSec);
+      apSec.appendChild(pg2);
+      body.appendChild(apSec);
     }
     v.appendChild(body);
   }
@@ -1221,8 +1567,9 @@ export function mountPanel(options = {}) {
     const body = el('div', 'gz-panel-body');
     const clones = records(sd.分身);
     const imm = isImmortalState(sd);
+    body.appendChild(makeFolioBanner('clones', '分身状态统筹', '残像回弹合体动效 · 点击分身卡支持邻卡微推与一键切视角'));
 
-    const headCard = el('section', 'gz-glass-card gz-pitem'); headCard.style.setProperty('--pi', '0');
+    const headCard = el('section', 'gz-glass-card gz-pitem'); headCard.style.setProperty('--pi', '1');
     const hTop = el('div'); hTop.style.display = 'flex'; hTop.style.justifyContent = 'space-between'; hTop.style.alignItems = 'center'; hTop.style.flexWrap = 'wrap'; hTop.style.gap = '8px';
     const hL = el('div');
     hL.appendChild(el('strong', '', `分身状态统筹（共 ${clones.length} 具）`));
@@ -1300,7 +1647,11 @@ export function mountPanel(options = {}) {
       clones.forEach((cl, idx) => {
         const cv = cl.value && typeof cl.value === 'object' ? cl.value : {};
         const stTxt = cv.状态 || '活跃';
-        const card = el('article', 'gz-glass-card gz-pitem'); card.style.setProperty('--pi', String(Math.min(6, idx + 1)));
+        const stageWrap = el('div', 'gz-clone-echo-stage gz-pitem');
+        stageWrap.style.setProperty('--pi', String(Math.min(6, idx + 1)));
+        stageWrap.appendChild(el('div', 'gz-clone-ghost is-g2'));
+        stageWrap.appendChild(el('div', 'gz-clone-ghost is-g1'));
+        const card = el('article', 'gz-glass-card gz-clone-real');
 
         const rowLayout = el('div', 'gz-rel-card-layout');
         const portrait = resolveCharacterPortrait(baseUrl, cl.key, { sd, extraText: [cv.身份伪装, cv.流派, cv.备注].filter(present).join(' ') });
@@ -1342,8 +1693,10 @@ export function mountPanel(options = {}) {
 
         rowLayout.appendChild(info);
         card.appendChild(rowLayout);
-        cGrid.appendChild(card);
+        stageWrap.appendChild(card);
+        cGrid.appendChild(stageWrap);
       });
+      bindNeighborBump(cGrid, '.gz-clone-echo-stage');
       body.appendChild(cGrid);
     } else {
       const emp = el('section', 'gz-glass-card gz-pitem'); emp.style.setProperty('--pi', '1');
@@ -1360,6 +1713,7 @@ export function mountPanel(options = {}) {
     const body = el('div', 'gz-panel-body');
     const rels = records(sd.关键关系);
     const isFY = String(sd.线路 || '').includes('方源');
+    body.appendChild(makeFolioBanner('rel', '因缘与心声', '立绘大图灯箱 · C1 关系分栏与空窍情报迷雾'));
 
     if (rels.length) {
       rels.forEach((r, idx) => {
@@ -1488,6 +1842,7 @@ export function mountPanel(options = {}) {
     const v = viewEls.events; v.replaceChildren();
     const body = el('div', 'gz-panel-body');
     const task = sd.任务 || {}, curT = records(task.当前任务), histT = records(task.任务记录), evs = records(sd.近期事件);
+    body.appendChild(makeFolioBanner('events', '行迹任务与近期事件', '进行中悬赏、已销账里程碑与大世界事件'));
 
     const tCard = el('section', 'gz-glass-card gz-pitem'); tCard.style.setProperty('--pi', '0');
     tCard.appendChild(el('strong', '', '当前任务与已销账归档'));
@@ -1529,9 +1884,31 @@ export function mountPanel(options = {}) {
     const halo = readHaloState(sd);
     const imm = isImmortalState(sd);
     const earlyBht = isBhtEarlyUnlocked();
+    body.appendChild(makeFolioBanner('control', '控制中心与主题色盘', '一键切肤（冷白正红 / 雾绿森林绿）、无限智慧光晕与宝黄天配置'));
+
+    // 0. 画卷主题色盘（冷白·正红 vs 雾绿·森林绿·亮绿）
+    const palCard = el('section', 'gz-glass-card gz-pitem'); palCard.style.setProperty('--diag', '0');
+    palCard.appendChild(el('strong', '', '画卷主题色盘（实时同步大命簿与楼内状态栏）'));
+    palCard.appendChild(el('div', 'gz-sub', '严格三色克制体系：默认东方工业白瓷，也可一键切为「雾绿底 · 森林绿横幅 · 亮绿焦点」，自动记住偏好。'));
+    const palGrid = el('div', 'gz-ctrl-style-grid');
+    PALETTES.forEach(([pid, pShort, pDesc]) => {
+      const b = el('button', 'gz-ctrl-style-card' + (state.palette === pid ? ' is-selected' : ''));
+      b.type = 'button';
+      b.appendChild(el('strong', '', pShort + (state.palette === pid ? ' · 当前生效' : '')));
+      b.appendChild(el('span', 'gz-sub', pDesc));
+      b.addEventListener('click', () => {
+        applyPalette(pid, true);
+        renderControl(state.data || {});
+        toast(`已切换主题色盘：${pShort}`);
+      });
+      palGrid.appendChild(b);
+    });
+    palCard.appendChild(palGrid);
+    palCard.appendChild(el('span', 'gz-wall-glint'));
+    body.appendChild(palCard);
 
     // 1. 无限智慧光晕控制中心
-    const haloCard = el('section', 'gz-glass-card gz-pitem'); haloCard.style.setProperty('--pi', '0');
+    const haloCard = el('section', 'gz-glass-card gz-pitem'); haloCard.style.setProperty('--pi', '1'); haloCard.style.setProperty('--diag', '1');
     const hHead = el('div'); hHead.style.display = 'flex'; hHead.style.justifyContent = 'space-between'; hHead.style.alignItems = 'center'; hHead.style.flexWrap = 'wrap'; hHead.style.gap = '10px';
     const hTitle = el('div');
     hTitle.appendChild(el('strong', '', '无限智慧光晕 · 推演中枢'));
@@ -1625,7 +2002,7 @@ export function mountPanel(options = {}) {
     body.appendChild(haloCard);
 
     // 2. 宝黄天 · 换皮小手机控制
-    const bhtCard = el('section', 'gz-glass-card gz-pitem'); bhtCard.style.setProperty('--pi', '1');
+    const bhtCard = el('section', 'gz-glass-card gz-pitem'); bhtCard.style.setProperty('--pi', '2'); bhtCard.style.setProperty('--diag', '2');
     const bTop = el('div'); bTop.style.display = 'flex'; bTop.style.justifyContent = 'space-between'; bTop.style.alignItems = 'center'; bTop.style.flexWrap = 'wrap'; bTop.style.gap = '8px';
     bTop.appendChild(el('strong', '', '宝黄天 · 神念小手机'));
     bTop.appendChild(el('span', 'gz-pill-tag', imm ? '已成蛊仙 · 自动解锁' : (earlyBht ? '沙盒提前解锁中' : '凡人期暂未解锁')));
@@ -1654,7 +2031,7 @@ export function mountPanel(options = {}) {
     body.appendChild(bhtCard);
 
     // 3. 状态栏与动效偏好
-    const prefCard = el('section', 'gz-glass-card gz-pitem'); prefCard.style.setProperty('--pi', '2');
+    const prefCard = el('section', 'gz-glass-card gz-pitem'); prefCard.style.setProperty('--pi', '3'); prefCard.style.setProperty('--diag', '3');
     prefCard.appendChild(el('strong', '', '界面与动效偏好'));
     const pActs = el('div'); pActs.style.display = 'flex'; pActs.style.gap = '8px'; pActs.style.flexWrap = 'wrap';
     const bInline = el('button', 'gz-btn', '切为楼内展开状态栏'); bInline.type = 'button';
@@ -1720,11 +2097,13 @@ export function mountPanel(options = {}) {
     bhtNavBtn.hidden = !canOpenTreasure(sd);
     renderOverview(sd);
     renderAperture(sd);
+    renderResources(sd);
     renderClones(sd);
     renderRel(sd);
     renderEvents(sd);
     renderControl(sd);
     onScroll();
+    topWin.requestAnimationFrame(() => positionDockThumb(-1));
   }
 
   avFileInput.addEventListener('change', () => {
@@ -1775,8 +2154,8 @@ export function mountPanel(options = {}) {
     }
     state.activeTab = TABS.some(([id]) => id === tab) ? tab : 'overview';
     state.dockPinned = state.activeTab !== 'overview';
-    highlightTabs(state.activeTab);
-    Object.entries(viewEls).forEach(([id, v]) => { v.hidden = id !== state.activeTab; v.classList.remove('is-squash-out', 'is-drop-in'); });
+    highlightTabs(state.activeTab, false);
+    Object.entries(viewEls).forEach(([id, v]) => { v.hidden = id !== state.activeTab; clearViewAnimClasses(v); });
     vp.scrollTop = 0;
     renderAll();
     try {
@@ -1817,6 +2196,7 @@ export function mountPanel(options = {}) {
     clearTabTimers();
     clearTimeout(state.toastTimer);
     doc.removeEventListener('keydown', onKeydown);
+    topWin.removeEventListener('gz-v7-palette-changed', onExternalPalette);
     try { if (shell.open && typeof shell.close === 'function') shell.close(); } catch (_) {}
     closeLightbox();
     kb.destroy();

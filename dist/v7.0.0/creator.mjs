@@ -21,10 +21,11 @@ const LIFE_TIERS = ['凡人', '蛊师', '蛊仙', '仙僵', '尊者'];
 const GENDERS = ['男', '女', '无 / 特殊'];
 const APTITUDES = ['甲等资质', '乙等资质', '丙等资质', '丁等资质', '十绝体', '至尊仙胎', '无窍凡人'];
 const CONSTITUTIONS = [
-  '无特殊体质', '太日阳莽体', '古月阴荒体', '北冥冰魄体', '炎煌雷泽体',
-  '万金妙华体', '大力真武体', '逍遥智心体', '森海轮回体', '纯梦求真体',
-  '仙僵之躯', '至尊仙体', '纯粹肉身特化（二创）',
+  '无特殊体质', '太日阳莽体', '古月阴荒体', '北冥冰魄体', '森海轮回体',
+  '炎煌雷泽体', '万金妙华体', '大力真武体', '逍遥智心体', '厚土元央体',
+  '宇宙大衍体', '纯梦求真体', '仙僵之躯', '至尊仙体', '纯粹肉身特化（二创）',
 ];
+const PALETTE_KEY = 'gzr-v7:palette';
 const ERA_PRESETS = [
   ['方源出生前 100 年', '方源出生前 100 年'],
   ['方源出生前 500 年', '方源出生前 500 年'],
@@ -108,6 +109,10 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   ensureStylesheetInDoc(base, document);
 
   const root = el('div', 'gz-v6-root');
+  try {
+    const savedPal = resolveTopWindow().localStorage.getItem(PALETTE_KEY) || localStorage.getItem(PALETTE_KEY);
+    if (savedPal === 'mist-forest' || savedPal === 'porcelain-red') root.setAttribute('data-gz-palette', savedPal);
+  } catch (_) {}
   const stageEl = el('div', embedded ? 'gz-cr-stage is-embedded' : 'gz-cr-stage');
   const toastEl = el('div', 'gz-toast');
   let toastTimer = 0;
@@ -154,6 +159,9 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     condition: '初入商家城，力道起步',
     stones: '800',
     immortalStones: '0',
+    essenceSpring: '',
+    materials: [],     // [{ name, qty }]
+    goods: [],         // [{ name, desc }]
     immortalEssence: '',
     specialEnergy: '',
     apertureType: '凡人空窍',
@@ -382,6 +390,15 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     lines.push('资源：');
     add('元石', form.stones || '0');
     if (imm && cleanLine(form.immortalStones) && form.immortalStones !== '0') add('仙元石', form.immortalStones);
+    if (cleanLine(form.essenceSpring)) add('元泉', form.essenceSpring);
+    if (form.materials.length) {
+      lines.push('  材料：');
+      form.materials.forEach((m) => lines.push('    — ' + cleanLine(m.name) + '：' + (cleanLine(m.qty) || '若干')));
+    }
+    if (form.goods.length) {
+      lines.push('  财货：');
+      form.goods.forEach((g) => lines.push('    — ' + cleanLine(g.name) + (cleanLine(g.desc) ? '：' + cleanLine(g.desc) : '')));
+    }
     if (form.gus.length) {
       lines.push('持有蛊虫：');
       form.gus.forEach((g) => {
@@ -650,11 +667,47 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   addField(fGrid, 'region', '所在五域', { type: 'select', options: REGIONS });
   addField(fGrid, 'location', '当前落点', { placeholder: '如：商家城演武场 / 狐仙福地' });
   addField(fGrid, 'stones', '起手元石', { placeholder: '如：800' });
+  addField(fGrid, 'essenceSpring', '起手元泉（选填）', { placeholder: '如：无 / 家族小型元泉' });
   addField(fGrid, 'specialEnergy', '二创特殊能源（选填）', { full: true, placeholder: '选填：如 定力 88% / 卦元八成 / 体力充沛' });
   addField(fGrid, 'appearance', '外貌特征', { full: true, placeholder: '能在剧情中被观察到的稳定外貌、衣着与气质' });
   addField(fGrid, 'landing', '开局执念 / 补充设定', { type: 'textarea', full: true, placeholder: '可补充性格、开局即时行动或与原著人物的既有关系…' });
 
   formCard.appendChild(fGrid);
+
+  // ── ✨ 起手资源行囊（凡人/蛊仙通用：材料、仙材、秘方与财货道具） ──
+  const resBox = el('div', 'gz-cr-subsec');
+  const matHead = el('div', 'gz-cr-label', '起手材料 / 仙材（选填 · 写入 /资源/材料）');
+  const matTags = el('div', 'gz-cr-chip-list');
+  const matRow = el('div', 'gz-cr-mini-row');
+  const matIn = el('input', 'gz-cr-input-rect'); matIn.placeholder = '材料名（如：玄冰晶 / 千年魂木）';
+  const matQty = el('input', 'gz-cr-input-rect'); matQty.placeholder = '数量（如：3斤 / 2根）';
+  const matAdd = el('button', 'gz-btn is-black', '＋ 加材料'); matAdd.type = 'button';
+  matAdd.addEventListener('click', () => {
+    const nm = cleanLine(matIn.value);
+    if (!nm) { toast('请输入材料或仙材名称', true); return; }
+    form.materials.push({ name: nm, qty: cleanLine(matQty.value) || '1份' });
+    matIn.value = ''; matQty.value = '';
+    renderImmortalLists(); refreshPreview();
+  });
+  matRow.appendChild(matIn); matRow.appendChild(matQty); matRow.appendChild(matAdd);
+  resBox.appendChild(matHead); resBox.appendChild(matTags); resBox.appendChild(matRow);
+
+  const goodsHead = el('div', 'gz-cr-label', '起手财货 / 秘方与道具（选填 · 写入 /资源/财货）');
+  const goodsTags = el('div', 'gz-cr-chip-list');
+  const goodsRow = el('div', 'gz-cr-mini-row');
+  const goodsIn = el('input', 'gz-cr-input-rect'); goodsIn.placeholder = '财货/秘方名（如：血道秘卷 / 商队令牌）';
+  const goodsDesc = el('input', 'gz-cr-input-rect'); goodsDesc.placeholder = '简要说明（选填）';
+  const goodsAdd = el('button', 'gz-btn is-black', '＋ 加财货'); goodsAdd.type = 'button';
+  goodsAdd.addEventListener('click', () => {
+    const nm = cleanLine(goodsIn.value);
+    if (!nm) { toast('请输入财货或道具名称', true); return; }
+    form.goods.push({ name: nm, desc: cleanLine(goodsDesc.value) || '随身持物' });
+    goodsIn.value = ''; goodsDesc.value = '';
+    renderImmortalLists(); refreshPreview();
+  });
+  goodsRow.appendChild(goodsIn); goodsRow.appendChild(goodsDesc); goodsRow.appendChild(goodsAdd);
+  resBox.appendChild(goodsHead); resBox.appendChild(goodsTags); resBox.appendChild(goodsRow);
+  formCard.appendChild(resBox);
 
   // ── ✨ 六转及以上仙窍自定义面板（凡人期可手动展开预览，六转及以上自动展开！） ──
   const immToggleBar = el('div', 'gz-cr-subsec-head');
@@ -839,6 +892,8 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
         target.appendChild(pill);
       });
     }
+    drawList(matTags, form.materials, (m) => `${m.name} · ${m.qty}`);
+    drawList(goodsTags, form.goods, (g) => g.desc ? `${g.name}（${g.desc}）` : g.name);
     drawList(daoTags, form.daoMarks, (d) => `${d.dao} · ${d.count}`);
     drawList(houseTags, form.guHouses, (h) => `${h.name}（${h.turn}）`);
     drawList(prodTags, form.production, (p) => `${p.name} · ${p.cycle}`);

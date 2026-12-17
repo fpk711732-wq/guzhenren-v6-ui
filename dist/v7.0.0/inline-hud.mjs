@@ -11,7 +11,8 @@ import { resolveCharacterPortrait, resolveFangYuanStagePortrait } from './lib/po
 
 const MODE_KEY = 'gzr-v6:hud-mode';
 const BHT_EARLY_KEY = 'gzr-v7:bht-early-unlock';
-const VERSION = '7.1.0';
+const PALETTE_KEY = 'gzr-v7:palette';
+const VERSION = '7.1.4';
 const QUICK_ACTIONS = [
   ['探查四周', '我放缓脚步，暗中运转侦查手段，将四周地形、气息与暗处蛊虫痕迹逐一纳入视野。'],
   ['打坐回元', '我寻一处僻静所在盘膝入定，温养空窍窍壁，缓慢恢复损耗的真元。'],
@@ -29,6 +30,20 @@ function fmt(v, fb = '—') {
 function records(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
   return Object.keys(obj).filter((k) => k !== '$meta').map((key) => ({ key, value: obj[key] }));
+}
+function parseDaoCount(val) {
+  const s = String(val || '').replace(/,/g, '');
+  const mWan = s.match(/(\d+(?:\.\d+)?)\s*万/);
+  if (mWan) return Math.round(parseFloat(mWan[1]) * 10000);
+  const mQian = s.match(/(\d+(?:\.\d+)?)\s*千/);
+  if (mQian) return Math.round(parseFloat(mQian[1]) * 1000);
+  const mNum = s.match(/(\d+(?:\.\d+)?)/);
+  return mNum ? Math.round(parseFloat(mNum[1])) : 0;
+}
+function daoToCells(count, total = 16) {
+  if (count <= 0) return 1;
+  const ratio = Math.log10(Math.max(10, count)) / Math.log10(100000);
+  return Math.max(1, Math.min(total, Math.round(ratio * total)));
 }
 function parseEssencePct(str) {
   const s = String(str || '');
@@ -116,6 +131,14 @@ export function mountInlineHud({
   let toastTimer = 0;
 
   const root = el('div', 'gz-v6-root');
+  function syncPaletteAttr(explicitPal = null) {
+    let pal = explicitPal;
+    if (!pal) {
+      try { pal = topWin.localStorage.getItem(PALETTE_KEY); } catch (_) {}
+    }
+    root.setAttribute('data-gz-palette', pal === 'mist-forest' ? 'mist-forest' : 'porcelain-red');
+  }
+  syncPaletteAttr();
   const toastEl = el('div', 'gz-toast');
   function toast(msg, bad = false) {
     toastEl.textContent = String(msg);
@@ -314,11 +337,14 @@ export function mountInlineHud({
     strip.appendChild(s1); strip.appendChild(s2); strip.appendChild(s3); strip.appendChild(s4);
     card.appendChild(strip);
 
-    // 分页标签（手机窄屏自动切换两字短标签，五项一屏完整显示不裁切）
+    // 分页标签（手机窄屏自动切换两字短标签，完整展示资源宝库与福地空窍）
     const imm = isImmortalState(sd);
+    const matCount = records(res.材料).length;
+    const goodsCount = records(res.财货).length;
     const tabs = [
       ['overview', '中枢概览', '概览'],
       ['aperture', imm ? `福地蛊藏 (${gus.length})` : `空窍蛊藏 (${gus.length})`, imm ? '福地' : '空窍'],
+      ['resources', `资源宝库 (${matCount + goodsCount})`, '资源'],
       ...(imm || clones.length ? [['clones', `分身 (${clones.length})`, '分身']] : []),
       ['kills', `杀招 (${kms.length})`, '杀招'],
       ['rel', `因缘心声 (${rels.length})`, '心声'],
@@ -352,7 +378,9 @@ export function mountInlineHud({
       c2.appendChild(el('strong', '', '流派感悟与资源'));
       const ins = records(sd.流派境界);
       c2.appendChild(el('div', 'gz-sub', ins.length ? ins.map((x) => `${x.key}：${x.value}`).join(' ｜ ') : '暂无流派境界登记'));
-      c2.appendChild(el('div', 'gz-sub', `元石：${res.元石 ?? 0} ｜ 仙元石：${res.仙元石 ?? 0} ｜ 窍藏：${fmt(ap.名称 || ap.品阶 || ap.类型, '空窍')}`));
+      c2.appendChild(el('div', 'gz-sub', `元石：${res.元石 ?? 0} ｜ 仙元石：${res.仙元石 ?? 0} ｜ 材料 ${matCount} · 财货 ${goodsCount}`));
+      if (present(res.元泉)) c2.appendChild(el('div', 'gz-sub', `元泉：${res.元泉}`));
+      c2.appendChild(el('div', 'gz-sub', `窍藏：${fmt(ap.名称 || ap.品阶 || ap.类型, '空窍')}`));
       if (imm) {
         const blMeta = [
           present(ap.地灵) ? ('地灵：' + ap.地灵) : '',
@@ -395,7 +423,25 @@ export function mountInlineHud({
         }
         if (present(ap.概况)) apCard.appendChild(el('div', 'gz-sub', '概况：' + ap.概况));
         const marks = records(ap.道痕);
-        if (marks.length) apCard.appendChild(el('div', 'gz-sub', '道痕：' + marks.map((m) => `${m.key} ${m.value}`).join(' ｜ ')));
+        if (marks.length) {
+          const parsedMarks = marks.map((m) => ({ key: m.key, raw: fmt(m.value), count: parseDaoCount(m.value) })).sort((a, b) => b.count - a.count);
+          const priSchool = String(id.流派 || '');
+          const calBox = el('div', 'gz-ihud-caliper');
+          parsedMarks.forEach((m, rIdx) => {
+            const isPri = rIdx === 0 || (priSchool && priSchool.includes(m.key));
+            const onCnt = daoToCells(m.count, 16);
+            const row = el('div', 'gz-ihud-caliper-row');
+            row.appendChild(el('strong', '', m.key));
+            const cells = el('div', 'gz-ihud-caliper-cells');
+            for (let ci = 0; ci < 16; ci++) {
+              cells.appendChild(el('i', ci < onCnt ? (isPri ? 'is-on-primary' : 'is-on-silver') : ''));
+            }
+            row.appendChild(cells);
+            row.appendChild(el('span', 'gz-sub', m.raw));
+            calBox.appendChild(row);
+          });
+          apCard.appendChild(calBox);
+        }
         const houses = records(ap.仙蛊屋);
         if (houses.length) apCard.appendChild(el('div', 'gz-sub', '仙蛊屋：' + houses.map((h) => h.key).join('、')));
         const prods = records(ap.福地产出);
@@ -405,8 +451,6 @@ export function mountInlineHud({
             return pv ? `${p.key}（${pv}）` : p.key;
           }).join(' ｜ ')));
         }
-        const mats = records(res.材料);
-        if (mats.length) apCard.appendChild(el('div', 'gz-sub', '仓中材料：' + mats.slice(0, 8).map((m) => `${m.key}×${fmt(m.value, '1')}`).join('、')));
         body.appendChild(apCard);
       }
       const g2 = el('div', 'gz-ihud-grid-2');
@@ -427,6 +471,45 @@ export function mountInlineHud({
         g2.appendChild(el('div', 'gz-sub', '空窍暂无登记蛊虫。'));
       }
       body.appendChild(g2);
+    } else if (activeTab === 'resources') {
+      const mats = records(res.材料), goods = records(res.财货), prods = records(ap.福地产出), houses = records(ap.仙蛊屋);
+      const topCard = el('div', 'gz-ihud-card');
+      const rHead = el('div'); rHead.style.display = 'flex'; rHead.style.justifyContent = 'space-between'; rHead.style.alignItems = 'center'; rHead.style.flexWrap = 'wrap'; rHead.style.gap = '6px';
+      rHead.appendChild(el('strong', '', '资产总览'));
+      const openVaultBtn = el('button', 'gz-btn', '大命簿资源宝库 ⤢');
+      openVaultBtn.type = 'button'; openVaultBtn.style.minHeight = '24px'; openVaultBtn.style.padding = '1px 9px'; openVaultBtn.style.fontSize = '11px';
+      openVaultBtn.addEventListener('click', (e) => openOverlay('resources', e.currentTarget));
+      rHead.appendChild(openVaultBtn);
+      topCard.appendChild(rHead);
+      topCard.appendChild(el('div', 'gz-sub', `元石：${res.元石 ?? 0} ｜ 仙元石：${res.仙元石 ?? 0} ｜ 元泉：${fmt(res.元泉, '暂无')}`));
+      body.appendChild(topCard);
+
+      const g2 = el('div', 'gz-ihud-grid-2');
+      const cGoods = el('div', 'gz-ihud-card');
+      cGoods.appendChild(el('strong', '', `财货与秘方奇物 (${goods.length})`));
+      if (goods.length) {
+        goods.forEach((g) => cGoods.appendChild(el('div', 'gz-sub', `${g.key}：${fmt(g.value, '随身持物')}`)));
+      } else {
+        cGoods.appendChild(el('div', 'gz-sub', '暂无登记财货、秘方或大千奇物。'));
+      }
+
+      const cMats = el('div', 'gz-ihud-card');
+      cMats.appendChild(el('strong', '', `仓中材料与仙材 (${mats.length})`));
+      if (mats.length) {
+        mats.forEach((m) => cMats.appendChild(el('div', 'gz-sub', `${m.key}：${fmt(m.value, '1')}`)));
+      } else {
+        cMats.appendChild(el('div', 'gz-sub', '暂无登记材料。'));
+      }
+      g2.appendChild(cGoods); g2.appendChild(cMats);
+      body.appendChild(g2);
+
+      if (prods.length || houses.length) {
+        const cAp = el('div', 'gz-ihud-card');
+        cAp.appendChild(el('strong', '', '福地产出与仙蛊屋'));
+        if (prods.length) cAp.appendChild(el('div', 'gz-sub', '产出：' + prods.map((p) => p.key).join('、')));
+        if (houses.length) cAp.appendChild(el('div', 'gz-sub', '仙蛊屋：' + houses.map((h) => h.key).join('、')));
+        body.appendChild(cAp);
+      }
     } else if (activeTab === 'clones') {
       if (clones.length) {
         clones.forEach((cl) => {
@@ -597,8 +680,12 @@ export function mountInlineHud({
     }
     render();
   }
+  function onExternalPaletteChange(ev) {
+    syncPaletteAttr(ev && ev.detail);
+  }
   topWin.addEventListener('gz-v6-hud-mode', onExternalModeChange);
   topWin.addEventListener('gz-v7-state-updated', onExternalStateChange);
+  topWin.addEventListener('gz-v7-palette-changed', onExternalPaletteChange);
 
   container.replaceChildren(root);
   render();
@@ -617,6 +704,7 @@ export function mountInlineHud({
       clearTimeout(toastTimer);
       topWin.removeEventListener('gz-v6-hud-mode', onExternalModeChange);
       topWin.removeEventListener('gz-v7-state-updated', onExternalStateChange);
+      topWin.removeEventListener('gz-v7-palette-changed', onExternalPaletteChange);
       root.remove();
     },
   };

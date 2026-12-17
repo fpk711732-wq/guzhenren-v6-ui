@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>蛊真人 V7 · 入世创角向导</title>
-<link rel="stylesheet" href="./styles/v6-tokens.css">
+<link rel="stylesheet" href="./styles/v6-tokens.css?rev=7.1.4">
 <style>
   html, body { margin: 0; padding: 0; background: #f4f7f9; overflow: hidden; height: 100%; }
   #gzCreatorMount { height: 100%; }
@@ -14,7 +14,7 @@
 <body>
 <div id="gzCreatorMount"></div>
 <script type="module">
-  import { mountCreator } from './creator.mjs';
+  import { mountCreator } from './creator.mjs?rev=7.1.4';
   const params = new URLSearchParams(window.location.search);
   const embedded = params.get('embed') === '1';
   const skipIntro = params.get('skip') === '1';

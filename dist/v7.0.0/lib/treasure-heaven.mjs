@@ -740,11 +740,163 @@ function hasTavernGenerateRaw(topWin) {
   );
 }
 
-async function callTreasureLlm(topWin, cfg, messages) {
+export function stripModelThink(rawText) {
+  let s = String(rawText || '');
+  s = s.replace(/<(think|thought|reasoning)>[\s\S]*?<\/\1>/gi, '');
+  // 若思考块被截断未闭合：保留它之前的正文（若正文在标签后则剥去标签壳便于报错诊断）
+  const openIdx = s.search(/<(think|thought|reasoning)>/i);
+  if (openIdx >= 0) {
+    const before = s.slice(0, openIdx).trim();
+    s = before || s.replace(/<\/?(think|thought|reasoning)>/gi, '');
+  }
+  return s.trim();
+}
+
+function tryParseJsonCandidate(str) {
+  const s = String(str || '').trim();
+  if (!s) return null;
+  try {
+    return JSON.parse(s);
+  } catch (_) {}
+  try {
+    const fixed = s.replace(/,\s*([\]}])/g, '$1');
+    return JSON.parse(fixed);
+  } catch (_) {}
+  return null;
+}
+
+function unwrapStallArray(parsed, allowSingleObject = false) {
+  if (!parsed) return null;
+  if (Array.isArray(parsed)) return parsed;
+  if (typeof parsed === 'object') {
+    const keys = ['stalls', 'items', 'data', 'list', 'results', 'goods', '摊位'];
+    for (const k of keys) {
+      if (Array.isArray(parsed[k])) return parsed[k];
+    }
+    for (const v of Object.values(parsed)) {
+      if (Array.isArray(v) && v.some((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+        return v;
+      }
+    }
+    if (allowSingleObject && (parsed.name || parsed.title || parsed.商品)) return [parsed];
+  }
+  return null;
+}
+
+function extractBalancedSegments(text, openCh, closeCh) {
+  const segs = [];
+  let inStr = false;
+  let esc = false;
+  let depth = 0;
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === openCh) {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (ch === closeCh && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        segs.push(text.slice(start, i + 1));
+        start = -1;
+      }
+    }
+  }
+  return segs;
+}
+
+function rescueTruncatedStallObjects(text) {
+  const hits = [];
+  const starts = [];
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) { esc = false; continue; }
+      if (ch === '\\') { esc = true; continue; }
+      if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') {
+      starts.push(i);
+    } else if (ch === '}' && starts.length > 0) {
+      const s = starts.pop();
+      const obj = tryParseJsonCandidate(text.slice(s, i + 1));
+      if (obj && typeof obj === 'object' && !Array.isArray(obj) && (obj.name || obj.title || obj.商品)) {
+        hits.push({ start: s, end: i, obj });
+      }
+    }
+  }
+  // 按起始位置排序并跳过被外层摊位包含的嵌套子对象，避免重复入列
+  hits.sort((a, b) => a.start - b.start || b.end - a.end);
+  const out = [];
+  let lastEnd = -1;
+  for (const h of hits) {
+    if (h.start <= lastEnd) continue;
+    out.push(h.obj);
+    lastEnd = h.end;
+  }
+  return out;
+}
+
+export function parseStallArrayFromRaw(rawText) {
+  const stripped = stripModelThink(rawText);
+  const candidates = [];
+  const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let fm;
+  while ((fm = fenceRe.exec(stripped)) !== null) {
+    if (fm[1] && fm[1].trim()) candidates.push(fm[1].trim());
+  }
+  const unfenced = stripped.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+  if (unfenced) candidates.push(unfenced);
+
+  for (const cand of candidates) {
+    const direct = unwrapStallArray(tryParseJsonCandidate(cand), true);
+    if (direct) {
+      const valid = direct.filter((x) => x && typeof x === 'object' && !Array.isArray(x));
+      if (valid.length) return { stalls: valid, rescued: false };
+    }
+    for (const seg of extractBalancedSegments(cand, '[', ']')) {
+      const sliced = unwrapStallArray(tryParseJsonCandidate(seg), false);
+      if (sliced) {
+        const valid = sliced.filter((x) => x && typeof x === 'object' && !Array.isArray(x));
+        if (valid.length) return { stalls: valid, rescued: false };
+      }
+    }
+    for (const seg of extractBalancedSegments(cand, '{', '}')) {
+      const wrapped = unwrapStallArray(tryParseJsonCandidate(seg), false);
+      if (wrapped) {
+        const valid = wrapped.filter((x) => x && typeof x === 'object' && !Array.isArray(x));
+        if (valid.length) return { stalls: valid, rescued: false };
+      }
+    }
+  }
+
+  // 若回复在末尾被截断但前面已有完整闭合的摊位对象（含外层 {"stalls":[... 被截断的情况），逐个抢救出来
+  const rescued = rescueTruncatedStallObjects(unfenced || stripped);
+  if (rescued.length) return { stalls: rescued, rescued: true };
+
+  const snippet = cleanLine(unfenced || rawText).slice(0, 80) || '空返回';
+  throw new Error(`模型未返回有效 JSON 摊位数组（返回片段：${snippet}）`);
+}
+
+async function callTreasureLlm(topWin, cfg, messages, opts = {}) {
   // 离线预览测试钩子（仅在 harness.html 注入时生效）
   if (topWin && typeof topWin.__GZ_V7_MOCK_BHT_LLM__ === 'function') {
-    return await topWin.__GZ_V7_MOCK_BHT_LLM__(messages, cfg);
+    return await topWin.__GZ_V7_MOCK_BHT_LLM__(messages, cfg, opts);
   }
+
+  const maxTokens = Math.max(64, Math.round(Number(opts.maxTokens) || 1024));
+  const timeoutMs = Math.max(5000, Math.round(Number(opts.timeoutMs) || 45000));
 
   if (cfg.apiMode === 'custom') {
     const urlBase = cleanLine(cfg.baseUrl).replace(/\/+$/, '');
@@ -755,7 +907,7 @@ async function callTreasureLlm(topWin, cfg, messages) {
     }
     const endpoint = /\/chat\/completions$/i.test(urlBase) ? urlBase : `${urlBase}/chat/completions`;
     const ctrl = new AbortController();
-    const timer = topWin.setTimeout(() => ctrl.abort(), 35000);
+    const timer = topWin.setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const res = await topWin.fetch(endpoint, {
         method: 'POST',
@@ -767,7 +919,7 @@ async function callTreasureLlm(topWin, cfg, messages) {
           model,
           messages,
           temperature: Number(cfg.temperature) || 0.75,
-          max_tokens: 420,
+          max_tokens: maxTokens,
         }),
         signal: ctrl.signal,
       });
@@ -776,11 +928,20 @@ async function callTreasureLlm(topWin, cfg, messages) {
         throw new Error(`API 返回 HTTP ${res.status}${errTxt ? '：' + errTxt.slice(0, 120) : ''}`);
       }
       const json = await res.json();
-      const content = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
-      if (!content) throw new Error('接口返回内容为空，请检查模型名是否受支持。');
+      const msgObj = json && json.choices && json.choices[0] && json.choices[0].message;
+      let content = msgObj && msgObj.content;
+      if (Array.isArray(content)) {
+        content = content.map((p) => (typeof p === 'string' ? p : (p && p.text) || '')).join('');
+      }
+      if (!content || !String(content).trim()) {
+        if (msgObj && msgObj.reasoning_content) {
+          throw new Error('模型仅输出思考过程便触发长度上限，未输出正式内容；建议重试或更换非思考模型。');
+        }
+        throw new Error('接口返回内容为空，请检查模型名是否受支持。');
+      }
       return String(content).trim();
     } catch (err) {
-      if (err && err.name === 'AbortError') throw new Error('宝黄天独立 API 响应超时（35 秒），请检查网络或中转地址。');
+      if (err && err.name === 'AbortError') throw new Error(`宝黄天独立 API 响应超时（${Math.round(timeoutMs / 1000)} 秒），请检查网络或中转地址。`);
       const msg = String(err && err.message || err);
       if (/Failed to fetch|NetworkError|CORS/i.test(msg)) {
         throw new Error('浏览器直连该 API 被跨域（CORS）或网络拦截。建议改用支持 CORS 的中转接口，或直接切换为「复用酒馆当前 API（零跨域）」。');
@@ -813,7 +974,7 @@ async function callTreasureLlm(topWin, cfg, messages) {
 }
 
 function parseOfferTag(replyText) {
-  const raw = String(replyText || '');
+  const raw = stripModelThink(replyText);
   const m = raw.match(/\[\[OFFER:(\d+(?:\.\d+)?)\|(仙元石|元石)\|(议价中|已谈妥|崩盘)\]\]/);
   const clean = raw.replace(/\[\[OFFER:[^\]]*\]\]/g, '').trim();
   if (!m) return { clean, offer: null };
@@ -1319,10 +1480,8 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
               content: `当前买家修为：${cult.境界 || '六转'}；持有蛊虫：${gus}；检索意向：${searchQuery || (activeCat === 'all' ? '批量凡蛊、仙材奇物、珍贵秘方道具与合理喂养食料' : activeCat)}。请生成 4 个贴合《蛊真人》原著物价与设定的宝黄天新摊位。`,
             },
           ];
-      const raw = await callTreasureLlm(topWin, apiCfg, prompt);
-      const m = String(raw || '').match(/\[[\s\S]*\]/);
-      if (!m) throw new Error('模型未返回有效 JSON 摊位数组');
-      const arr = JSON.parse(m[0]);
+      const raw = await callTreasureLlm(topWin, apiCfg, prompt, { maxTokens: 2400, timeoutMs: 60000 });
+      const { stalls: arr, rescued } = parseStallArrayFromRaw(raw);
       if (!Array.isArray(arr) || !arr.length) throw new Error('摊位数组为空');
       if (isMv) {
         dynamicMvStalls = arr.slice(0, 4).map((it, idx) => ({
@@ -1330,7 +1489,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
           cat: 'multiverse',
           barterOnly: true,
           origin: cleanLine(it.origin) || '诸天异界',
-          name: cleanLine(it.name) || '诸天奇物',
+          name: cleanLine(it.name || it.title || it.商品) || '诸天奇物',
           rank: cleanLine(it.rank) || '大千奇物',
           powerTier: cleanLine(it.powerTier) || '等价六转仙级档',
           dao: cleanLine(it.dao) || '诸天法则',
@@ -1344,15 +1503,17 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
           desc: cleanLine(it.desc) || '来自大千世界的奇异造物。',
           mode: 'buy',
         }));
-        toast(`大千世界宝光震动！刷新出 ${dynamicMvStalls.length} 件诸天以物换物奇珍！`);
+        toast(rescued
+          ? `大千世界传讯略有截断，已抢救出 ${dynamicMvStalls.length} 件诸天奇珍！`
+          : `大千世界宝光震动！刷新出 ${dynamicMvStalls.length} 件诸天以物换物奇珍！`);
       } else {
         dynamicStalls = arr.slice(0, 4).map((it, idx) => ({
           id: 'dyn-' + Date.now() + '-' + idx,
           cat: ['gu', 'material', 'rare', 'feed', 'beast'].includes(it.cat) ? it.cat : 'material',
-          name: cleanLine(it.name) || '神秘仙材',
+          name: cleanLine(it.name || it.title || it.商品) || '神秘仙材',
           rank: cleanLine(it.rank) || '六转',
           dao: cleanLine(it.dao) || '综合',
-          guType: /仙蛊/.test(String(it.name) + String(it.rank)) ? '仙蛊' : '凡蛊',
+          guType: /仙蛊/.test(String(it.name || it.title || it.商品 || '') + String(it.rank || '')) ? '仙蛊' : '凡蛊',
           price: Math.max(1, Math.round(Number(it.price) || 12)),
           currency: it.currency === '元石' ? '元石' : '仙元石',
           light: cleanLine(it.light) || '宝光二丈五尺',
@@ -1362,7 +1523,9 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
           desc: cleanLine(it.desc) || '宝黄天新现奇珍。',
           mode: 'buy',
         }));
-        toast(`宝黄天灵感应到 ${dynamicStalls.length} 处新宝光摊位！`);
+        toast(rescued
+          ? `神念传讯略有截断，已抢救出 ${dynamicStalls.length} 处宝光摊位！`
+          : `宝黄天灵感应到 ${dynamicStalls.length} 处新宝光摊位！`);
       }
     } catch (err) {
       toast(String(err && err.message || err), true);
@@ -1401,7 +1564,7 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
           role: m.role === 'user' ? 'user' : 'assistant',
           content: m.text,
         }));
-        const raw = await callTreasureLlm(topWin, apiCfg, [{ role: 'system', content: sysPrompt }, ...history]);
+        const raw = await callTreasureLlm(topWin, apiCfg, [{ role: 'system', content: sysPrompt }, ...history], { maxTokens: 1024, timeoutMs: 45000 });
         parsed = parseOfferTag(raw);
       }
       sess.messages.push({ role: 'seller', text: parsed.clean || '「……阁下再想想吧。」', ts: Date.now() });
@@ -2057,8 +2220,8 @@ export function createTreasureHeavenModal({ baseUrl, mountRoot = null, useTopWin
         const reply = await callTreasureLlm(topWin, apiCfg, [
           { role: 'system', content: '你是宝黄天灵，只回复六个字：宝光已通，请入市。' },
           { role: 'user', content: '测试连通' },
-        ]);
-        testOut.textContent = `连通成功！回应：${String(reply).slice(0, 40)}`;
+        ], { maxTokens: 256, timeoutMs: 30000 });
+        testOut.textContent = `连通成功！回应：${stripModelThink(reply).slice(0, 40)}`;
         toast('宝黄天 API 测试连通成功！');
       } catch (err) {
         testOut.textContent = '测试失败：' + String(err && err.message || err);

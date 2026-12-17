@@ -42,10 +42,21 @@
   html.st-mobile-trap body { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100dvh; overflow-y: auto; }
   html.st-scroll-trap { -webkit-transform: translateZ(0); transform: translateZ(0); }
   html.st-scroll-trap body { min-height: 2200px; padding-top: 480px; }
+  /* 复现暗色酒馆美化主题（对全局 input/select/textarea 强制涂黑背景，未改字色导致黑底黑字） */
+  html.st-dark-trap input,
+  html.st-dark-trap select,
+  html.st-dark-trap textarea {
+    background-color: #14171f !important;
+    background-image: linear-gradient(180deg, #161a24, #0f1218) !important;
+    color: #111318 !important;
+    -webkit-text-fill-color: #111318 !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+  }
 </style>
 <script>
 if (location.search.includes('st_mobile_trap=1')) document.documentElement.classList.add('st-mobile-trap');
 if (location.search.includes('st_scroll_trap=1')) document.documentElement.classList.add('st-scroll-trap');
+if (location.search.includes('st_dark_trap=1')) document.documentElement.classList.add('st-dark-trap');
 </script>
 </head>
 <body>
@@ -104,7 +115,16 @@ if (location.search.includes('st_scroll_trap=1')) document.documentElement.class
     修为: { 生命层次: '蛊仙', 境界: '六转', 小境界: '二地灾', 真元: '青提仙元', 真元余量: '100%', 仙元储备: '青提仙元 28 颗', 特殊能源: '无', 伤势与状态: '完好 · 仙窍稳固', 战力评估: '六转顶尖战力' },
     剧情阶段: { 当前阶段: '10_卷4上·仙僵经营', 纪年: '方源二十余岁', 天数: 128 },
     时间地点: { 所在区域: '中洲', 当前地点: '天梯山 · 狐仙福地', 当前时间: '晴昼' },
-    资源: { 元石: 8500, 仙元石: 68, 材料: { '玄冰晶': '3斤', '千年魂木': '2根' }, 财货: {} },
+    资源: {
+      元石: 8500,
+      仙元石: 68,
+      元泉: '狐仙福地小型元泉（年产约万块元石）',
+      材料: { '玄冰晶': '3斤', '千年魂木': '2根', '太古白莲巨蚕茧': '1匣' },
+      财货: {
+        '六转骨肉团圆仙蛊残方': '宝黄天拍得 · 残缺两味辅材',
+        '黑市商队黑金令牌': '中洲与北原暗线通行凭信',
+      },
+    },
     窍藏: {
       类型: '仙窍',
       名称: '狐仙福地',
@@ -142,11 +162,17 @@ if (location.search.includes('st_scroll_trap=1')) document.documentElement.class
     系统: { 智慧光晕: { 启用: true, 风格: '大贤者', 自定义风格: '' } },
   };
 
-  // 离线联调模拟宝黄天 LLM（支持测试实时砍价与 [[OFFER:...]] 解析）
+  // 离线联调模拟宝黄天 LLM（支持测试实时砍价、[[OFFER:...]] 解析与神念刷新容错解析）
   window.__GZ_V7_MOCK_BHT_LLM__ = async (messages) => {
     const last = String((messages && messages[messages.length - 1] && messages[messages.length - 1].content) || '');
-    if (last.includes('测试连通')) return '宝光已通，请入市。';
-    if (last.includes('降三成')) return '「阁下杀价太狠！念在你是老客，让步到 14 块仙元石，不能再低了。」\n[[OFFER:14|仙元石|议价中]]';
+    if (last.includes('测试连通')) return '<think>校验连通性</think>\n宝光已通，请入市。';
+    if (last.includes('新摊位')) {
+      if (location.search.includes('mock_trunc=1')) {
+        return '<think>列举[4]个摊位草稿</think>\n```json\n{"stalls":[{"name":"千年玄冰玉髓","cat":"material","rank":"六转仙材","dao":"冰雪道","price":16,"currency":"仙元石","light":"宝光三丈二尺","seller":"北原冰谷神念","persona":"冷硬寡言，讲价不超两成","desc":"北原万载寒潭底孕育的冰雪仙材，炼蛊布阵皆宜。"},{"name":"残缺截断摊位","cat":"rare","price":20';
+      }
+      return '<think>草稿[1]与[2]略过</think>\n以下为您生成 [4] 个新摊位：\n```json\n[{"name":"青鸾魂羽","cat":"material","rank":"六转仙材","dao":"魂道","price":14,"currency":"仙元石","light":"宝光二丈八尺","seller":"南疆魂谷神念","persona":"精明爽快，喜以魂材换石","desc":"太古魂兽青鸾褪下的六转仙羽，蕴含浓郁魂道道痕。"},{"name":"玄铁星砂（百斤）","cat":"material","rank":"六转仙材","dao":"星道","price":11,"currency":"仙元石","light":"宝光二丈二尺","seller":"中洲星阁神念","persona":"不喜虚价，一锤定音","desc":"星洞采集的精纯星道仙材，可助炼制星道仙蛊或补益星阵。",}]\n```';
+    }
+    if (last.includes('降三成')) return '<think>买家砍价太狠</think>\n「阁下杀价太狠！念在你是老客，让步到 14 块仙元石，不能再低了。」\n[[OFFER:14|仙元石|议价中]]';
     if (last.includes('成交')) return '「痛快！就按此价交割，货已送至天灵处。」\n[[OFFER:14|仙元石|已谈妥]]';
     return '「宝光足秤，诚心要的话 15 块仙元石拿走。」\n[[OFFER:15|仙元石|议价中]]';
   };
@@ -173,13 +199,14 @@ if (location.search.includes('st_scroll_trap=1')) document.documentElement.class
     });
   }
   const _revQ = location.search || '';
+  const _baseDir = new URL('./', location.href).href;
   // 1) 在 display:none 的 0x0 隐藏子 iframe 中模拟酒馆助手预挂载 panel.mjs！
   const hiddenSim = document.getElementById('hiddenTavernHelperSim');
-  hiddenSim.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">import { mountPanel } from "' + location.origin + '/panel.mjs' + _revQ + '"; mountPanel({ baseUrl: "' + location.origin + '/", targetWindow: window.parent });<\/script></body></html>';
+  hiddenSim.srcdoc = '<!doctype html><html><head><meta charset="utf-8"></head><body><script type="module">import { mountPanel } from "' + _baseDir + 'panel.mjs' + _revQ + '"; mountPanel({ baseUrl: "' + _baseDir + '", targetWindow: window.parent });<\/script></body></html>';
 
   // 2) 子框状态栏
   const hudFrame = document.getElementById('simHudFrame');
-  hudFrame.srcdoc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><div id="m"></div><script type="module">import { mountInlineHud } from "' + location.origin + '/inline-hud.mjs' + _revQ + '"; mountInlineHud({ container: document.getElementById("m"), baseUrl: "' + location.origin + '/", data: window.parent.__GZ_V6_MOCK_DATA__ });<\/script></body></html>';
+  hudFrame.srcdoc = '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><style>html,body{margin:0;padding:0;background:transparent}</style></head><body><div id="m"></div><script type="module">import { mountInlineHud } from "' + _baseDir + 'inline-hud.mjs' + _revQ + '"; mountInlineHud({ container: document.getElementById("m"), baseUrl: "' + _baseDir + '", data: window.parent.__GZ_V6_MOCK_DATA__ });<\/script></body></html>';
 
   const crFrame = document.getElementById('simCreatorFrame');
   let crLoaded = false;
@@ -192,7 +219,7 @@ if (location.search.includes('st_scroll_trap=1')) document.documentElement.class
     document.getElementById('viewNav').hidden = v !== 'nav';
     if (v === 'creator' && !crLoaded) {
       crLoaded = true;
-      crFrame.src = './creator.html?embed=1&skip=1';
+      crFrame.src = './creator.html?embed=1&skip=1&rev=7.1.4';
     }
     if (v === 'nav' && !navInst) {
       navInst = mountNav({ container: document.getElementById('viewNav'), baseUrl: './', embedded: true, onEnterCreator: () => switchView('creator') });
