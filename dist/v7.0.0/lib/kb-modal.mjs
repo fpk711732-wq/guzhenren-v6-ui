@@ -31,7 +31,7 @@ export function resolveTopWindow() {
 export function ensureStylesheetInDoc(baseUrl, doc) {
   const id = 'gz-v6-tokens-css';
   const existing = doc.getElementById(id);
-  const href = baseUrl + 'styles/v6-tokens.css';
+  const href = baseUrl + 'styles/v6-tokens.css?rev=7.2.0';
   if (existing) {
     if (existing.getAttribute('href') !== href) existing.setAttribute('href', href);
     return;
@@ -65,10 +65,19 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
 
   let ownedHost = null;
   let hostRoot = mountRoot;
+  let onOwnedPal = null;
   if (!hostRoot) {
     ownedHost = doc.createElement('div');
     ownedHost.className = 'gz-v6-root';
     ownedHost.dataset.gzKbPortal = '1';
+    const syncOwnedPal = (raw) => {
+      const p = typeof raw === 'string' ? raw : (raw && raw.palette);
+      const valid = (p === 'mist-forest' || p === 'obsidian-green') ? p : 'porcelain-red';
+      ownedHost.setAttribute('data-gz-palette', valid);
+    };
+    try { syncOwnedPal(topWin.localStorage.getItem('gzr-v7:palette')); } catch (_) {}
+    onOwnedPal = (ev) => syncOwnedPal(ev && ev.detail);
+    try { topWin.addEventListener('gz-v7-palette-changed', onOwnedPal); } catch (_) {}
     doc.body.appendChild(ownedHost);
     hostRoot = ownedHost;
   }
@@ -873,6 +882,7 @@ export function createKbModal({ baseUrl, mountRoot = null, useTopWindow = true, 
       close();
       doc.removeEventListener('keydown', onDocKey);
       bg.remove();
+      if (onOwnedPal) { try { topWin.removeEventListener('gz-v7-palette-changed', onOwnedPal); } catch (_) {} }
       if (ownedHost) ownedHost.remove();
     },
   };

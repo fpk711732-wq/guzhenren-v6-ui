@@ -12,7 +12,7 @@ import { resolveCharacterPortrait, resolveFangYuanStagePortrait } from './lib/po
 const MODE_KEY = 'gzr-v6:hud-mode';
 const BHT_EARLY_KEY = 'gzr-v7:bht-early-unlock';
 const PALETTE_KEY = 'gzr-v7:palette';
-const VERSION = '7.1.4';
+const VERSION = '7.2.0';
 const QUICK_ACTIONS = [
   ['探查四周', '我放缓脚步，暗中运转侦查手段，将四周地形、气息与暗处蛊虫痕迹逐一纳入视野。'],
   ['打坐回元', '我寻一处僻静所在盘膝入定，温养空窍窍壁，缓慢恢复损耗的真元。'],
@@ -89,6 +89,10 @@ function isHaloActive(sd) {
   const h = sd && sd.系统 && sd.系统.智慧光晕;
   return Boolean(h && (h.启用 === true || h.启用 === 'true' || h.启用 === '开启'));
 }
+function isHeavensWillActive(sd) {
+  const hw = sd && sd.系统 && sd.系统.天意纠偏;
+  return Boolean(hw && (hw.启用 === true || hw.启用 === 'true' || hw.启用 === '开启'));
+}
 
 export function mountInlineHud({
   container,
@@ -132,11 +136,14 @@ export function mountInlineHud({
 
   const root = el('div', 'gz-v6-root');
   function syncPaletteAttr(explicitPal = null) {
-    let pal = explicitPal;
-    if (!pal) {
-      try { pal = topWin.localStorage.getItem(PALETTE_KEY); } catch (_) {}
+    let raw = explicitPal;
+    if (!raw) {
+      try { raw = topWin.localStorage.getItem(PALETTE_KEY); } catch (_) {}
     }
-    root.setAttribute('data-gz-palette', pal === 'mist-forest' ? 'mist-forest' : 'porcelain-red');
+    const p = typeof raw === 'string' ? raw : (raw && raw.palette);
+    const valid = (p === 'mist-forest' || p === 'obsidian-green') ? p : 'porcelain-red';
+    root.setAttribute('data-gz-palette', valid);
+    try { document.documentElement.setAttribute('data-gz-palette', valid); } catch (_) {}
   }
   syncPaletteAttr();
   const toastEl = el('div', 'gz-toast');
@@ -205,9 +212,10 @@ export function mountInlineHud({
     bar.style.margin = '6px auto';
     bar.style.padding = '7px 10px 7px 16px';
     bar.style.borderRadius = '999px';
-    bar.style.background = 'rgba(244, 247, 249, 0.96)';
-    bar.style.border = '1px solid rgba(17, 19, 24, 0.10)';
-    bar.style.boxShadow = '0 10px 26px rgba(17, 19, 24, 0.09), inset 0 1px 0 rgba(255,255,255,0.95)';
+    bar.style.background = 'var(--gz-glass-strong)';
+    bar.style.color = 'var(--gz-ink)';
+    bar.style.border = '1px solid var(--gz-line)';
+    bar.style.boxShadow = 'var(--gz-shadow-card)';
     bar.style.display = 'flex';
     bar.style.alignItems = 'center';
     bar.style.justifyContent = 'space-between';
@@ -225,9 +233,9 @@ export function mountInlineHud({
     const meter = el('span');
     meter.title = '真元余量：' + fmt(cult.真元余量, pct + '%');
     meter.style.display = 'inline-block'; meter.style.width = '58px'; meter.style.height = '6px';
-    meter.style.borderRadius = '99px'; meter.style.background = '#dce2e7'; meter.style.overflow = 'hidden';
+    meter.style.borderRadius = '99px'; meter.style.background = 'var(--gz-silver)'; meter.style.overflow = 'hidden';
     const fill = el('i');
-    fill.style.display = 'block'; fill.style.height = '100%'; fill.style.width = pct + '%'; fill.style.background = '#e01e2b';
+    fill.style.display = 'block'; fill.style.height = '100%'; fill.style.width = pct + '%'; fill.style.background = 'var(--gz-accent)';
     meter.appendChild(fill);
     left.appendChild(meter);
     left.appendChild(el('span', 'gz-sub', [place.所在区域, place.当前地点].filter(present).join('·') || '—'));
@@ -370,8 +378,14 @@ export function mountInlineHud({
       const c1 = el('div', 'gz-ihud-card');
       c1.appendChild(el('strong', '', '身份与位置'));
       c1.appendChild(el('div', 'gz-sub', `身份：${fmt(id.身份)} · 资质：${fmt(id.资质)} · 体质：${fmt(id.体质, '无')}`));
-      c1.appendChild(el('div', 'gz-sub', `流派：${fmt(id.流派)} · 本命蛊：${fmt(id.本命蛊)}`));
+      const pathTxt = present(id.自创流派)
+        ? `自创·${String(id.自创流派).split('｜')[0]}`
+        : (present(id.主修流派)
+          ? (present(id.辅修流派) ? `${id.主修流派}（主）/ ${id.辅修流派}（辅）` : `${id.主修流派}（主）`)
+          : fmt(id.流派));
+      c1.appendChild(el('div', 'gz-sub', `流派：${pathTxt} · 本命蛊：${fmt(id.本命蛊)}`));
       c1.appendChild(el('div', 'gz-sub', `落点：${[place.所在区域, place.当前地点, place.当前时间].filter(present).join(' · ') || '—'}`));
+      if (present(stage.当前章节)) c1.appendChild(el('div', 'gz-sub', `当前细章：${stage.当前章节}`));
       if (present(cult.战力评估)) c1.appendChild(el('div', 'gz-sub', `战力定位：${cult.战力评估}`));
 
       const c2 = el('div', 'gz-ihud-card');
@@ -392,6 +406,10 @@ export function mountInlineHud({
       if (isHaloActive(sd)) {
         const hs = (sd.系统 && sd.系统.智慧光晕 && sd.系统.智慧光晕.风格) || '大贤者';
         c2.appendChild(el('span', 'gz-pill-tag', `智慧光晕已开 · ${hs}`));
+      }
+      if (isHeavensWillActive(sd)) {
+        const w = Number(sd.系统 && sd.系统.天意纠偏 && sd.系统.天意纠偏.盯防度) || 0;
+        c2.appendChild(el('span', 'gz-pill-tag is-red', `天意纠偏开 · 盯防 ${w}/100`));
       }
       if (present(cult.特殊能源) && cult.特殊能源 !== '无') {
         c2.appendChild(el('span', 'gz-pill-tag is-red', '特殊能源：' + cult.特殊能源));
@@ -633,6 +651,22 @@ export function mountInlineHud({
       }
     } else if (activeTab === 'events') {
       const task = sd.任务 || {}, curT = records(task.当前任务), histT = records(task.任务记录), evs = records(sd.近期事件);
+      const compMini = el('div', 'gz-ihud-card');
+      const cmHead = el('div'); cmHead.style.display = 'flex'; cmHead.style.justifyContent = 'space-between'; cmHead.style.alignItems = 'center'; cmHead.style.flexWrap = 'wrap'; cmHead.style.gap = '6px';
+      cmHead.appendChild(el('strong', '', '原著剧情罗盘 · 6 卷 2,335 逐章节点'));
+      const cmActs = el('div'); cmActs.style.display = 'flex'; cmActs.style.gap = '6px';
+      const openCompBtn = el('button', 'gz-btn is-red', '打开 2,335 节回轨罗盘 ⤢');
+      openCompBtn.type = 'button'; openCompBtn.style.minHeight = '24px'; openCompBtn.style.padding = '1px 9px'; openCompBtn.style.fontSize = '11px';
+      openCompBtn.addEventListener('click', (e) => openOverlay('events', e.currentTarget));
+      const openHwBtn = el('button', 'gz-btn', isHeavensWillActive(sd) ? '天意纠偏：开' : '天意纠偏：关');
+      openHwBtn.type = 'button'; openHwBtn.style.minHeight = '24px'; openHwBtn.style.padding = '1px 9px'; openHwBtn.style.fontSize = '11px';
+      openHwBtn.addEventListener('click', (e) => openOverlay('control', e.currentTarget));
+      cmActs.appendChild(openHwBtn); cmActs.appendChild(openCompBtn);
+      cmHead.appendChild(cmActs);
+      compMini.appendChild(cmHead);
+      compMini.appendChild(el('div', 'gz-sub', `当前阶段：${fmt(stage.当前阶段, '01_卷1上·重生蛰伏')} ｜ 当前细章：${fmt(stage.当前章节, '按阶段自动路由')}`));
+      body.appendChild(compMini);
+
       const g2 = el('div', 'gz-ihud-grid-2');
       const c1 = el('div', 'gz-ihud-card');
       c1.appendChild(el('strong', '', `进行中任务 (${curT.length})`));

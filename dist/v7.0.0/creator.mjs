@@ -26,6 +26,85 @@ const CONSTITUTIONS = [
   '宇宙大衍体', '纯梦求真体', '仙僵之躯', '至尊仙体', '纯粹肉身特化（二创）',
 ];
 const PALETTE_KEY = 'gzr-v7:palette';
+const PALETTES = [
+  ['porcelain-red', '冷白·正红'],
+  ['mist-forest', '雾绿·森绿'],
+  ['obsidian-green', '黑曜·亮绿'],
+];
+const CANON_DAOS = [
+  '力道', '血道', '智道', '魂道', '奴道', '变化道', '炼道', '剑道', '刀道',
+  '宙道', '宇道', '运道', '梦道', '阵道', '律道', '偷道', '气道', '炎道',
+  '冰雪道', '水道', '木道', '土道', '金道', '风道', '雷道', '光道', '暗道',
+  '毒道', '骨道', '月道', '星道', '信道', '音道', '食道', '云道', '画道', '人道', '天道',
+];
+const QUICK_PICK_DAOS = [
+  '力道', '血道', '剑道', '魂道', '智道', '奴道', '变化道', '炼道',
+  '宙道', '宇道', '运道', '炎道', '冰雪道', '雷道', '光道', '暗道', '金道', '水道', '木道', '土道', '风道', '毒道', '骨道', '月道',
+];
+const CUSTOM_PATH_TIERS = [
+  '未成形雏形（独门探索期）',
+  '小众秘传（初具体系）',
+  '拟创大流派（可比肩诸道）',
+];
+const CUSTOM_PATH_SAMPLES = [
+  ['电磁道', '以电生磁、以磁御金雷，兼备高速电磁推进与磁盾偏转；克制金道与常规阵法，忌强水道绝缘与宙道镇压', '电磁蛊'],
+  ['引力道', '操控局部重力斥引与落坠势场，兼顾控场与重压破防；克制轻身遁术与远程箭雨，耗元甚巨且怕宇道挪移', '重岳蛊'],
+  ['镜影道', '折射光影与虚实互换，擅长反制直击与镜像分身；克制光道与直伤攻伐，怕智道勘破与无差范围毁灭', '镜花蛊'],
+];
+const DAO_INFER_RULES = [
+  ['冰雪道', /冰|雪|霜|寒|冻/],
+  ['炎道', /火|炎|焰|焚|炽|熔|烬/],
+  ['血道', /血/],
+  ['骨道', /骨|骸|骷/],
+  ['月道', /月/],
+  ['剑道', /剑/],
+  ['刀道', /刀/],
+  ['魂道', /魂|魄|鬼|荡魂|落魄/],
+  ['食道', /酒|食|饭|肴|茶|蜜|果/],
+  ['力道', /力|豕|熊|鳄|牛|象|龙力|拔山|挽澜|苦力|全力/],
+  ['毒道', /毒|蛊毒|瘴|蝎|蜈|蛛|蛇/],
+  ['暗道', /暗|影|隐|黑|夜|潜/],
+  ['光道', /光|闪|日|虹|耀|辉/],
+  ['雷道', /雷|电|霆|霹/],
+  ['风道', /风|翼|飞|飓|岚/],
+  ['奴道', /狼|犬|兽|驭|奴|鹰|蚁|蜂|群/],
+  ['水道', /水|海|河|浪|泉|雨|雾|江|泽/],
+  ['木道', /木|藤|花|草|树|叶|竹|林|森|生机/],
+  ['土道', /土|石|山|岩|沙|地|丘|岳/],
+  ['金道', /金|铁|铜|钢|银|甲|锋|刃/],
+  ['梦道', /梦/],
+  ['运道', /运|福|鸿运|气运|灾运/],
+  ['宙道', /时|年|日|光阴|宙|春秋|岁|刹那/],
+  ['宇道', /空|宇|传|遁|定仙游|界壁|星门/],
+  ['智道', /智|念|意|情|爱|谋|算|慧|解谜/],
+  ['变化道', /变|化|僵|尸|龙人|毛民|羽民|石人/],
+  ['炼道', /炼|舍利|合炼|提纯/],
+  ['阵道', /阵|旗|盘/],
+  ['偷道', /偷|盗|强取|窃|借/],
+  ['气道', /气|吐纳|罡/],
+  ['律道', /律|规|界|大|小|一|百|千|万|禁/],
+  ['信道', /信|誓|盟|耳|听|书|纸|鹤/],
+  ['音道', /音|歌|曲|啸|鸣|钟|鼓/],
+  ['星道', /星|辰|斗/],
+  ['云道', /云|霞/],
+  ['画道', /画|墨|笔/],
+  ['人道', /人|众生|豪杰|乞丐|人祖/],
+  ['天道', /天|宿命|劫|灾|天机/],
+];
+function inferGuDao(item, sourceCat) {
+  const head = `${item.t || ''} ${item.tag || ''}`;
+  const body = String(item.b || '');
+  const full = `${head} ${body.slice(0, 140)}`;
+  const explicit = full.match(/(冰雪道|变化道|力道|血道|智道|魂道|奴道|炼道|剑道|刀道|宙道|宇道|运道|梦道|阵道|律道|偷道|气道|炎道|水道|木道|土道|金道|风道|雷道|光道|暗道|毒道|骨道|月道|星道|信道|音道|食道|云道|画道|人道|天道)/);
+  if (explicit) return explicit[1];
+  for (const [dao, rx] of DAO_INFER_RULES) {
+    if (rx.test(head)) return dao;
+  }
+  for (const [dao, rx] of DAO_INFER_RULES) {
+    if (rx.test(body.slice(0, 120))) return dao;
+  }
+  return sourceCat === 'fanon' ? '二创特化' : '综合/其他';
+}
 const ERA_PRESETS = [
   ['方源出生前 100 年', '方源出生前 100 年'],
   ['方源出生前 500 年', '方源出生前 500 年'],
@@ -109,10 +188,39 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   ensureStylesheetInDoc(base, document);
 
   const root = el('div', 'gz-v6-root');
+  const topWinRef = resolveTopWindow();
+  let curPalette = 'porcelain-red';
+  function normalizePalette(p) {
+    return (p === 'mist-forest' || p === 'obsidian-green') ? p : 'porcelain-red';
+  }
+  function applyCreatorPalette(pal, persist = false) {
+    curPalette = normalizePalette(pal);
+    root.setAttribute('data-gz-palette', curPalette);
+    try { document.documentElement.setAttribute('data-gz-palette', curPalette); } catch (_) {}
+    if (persist) {
+      try { topWinRef.localStorage.setItem(PALETTE_KEY, curPalette); } catch (_) {}
+      try { localStorage.setItem(PALETTE_KEY, curPalette); } catch (_) {}
+      try { topWinRef.document.documentElement.setAttribute('data-gz-palette', curPalette); } catch (_) {}
+      try { topWinRef.dispatchEvent(new topWinRef.CustomEvent('gz-v7-palette-changed', { detail: curPalette })); } catch (_) {}
+      try { window.dispatchEvent(new CustomEvent('gz-v7-palette-changed', { detail: curPalette })); } catch (_) {}
+    }
+    if (palBtnRef) {
+      const lbl = (PALETTES.find(([id]) => id === curPalette) || PALETTES[0])[1];
+      palBtnRef.replaceChildren(el('span', 'gz-palette-swatch'), document.createTextNode(lbl));
+    }
+  }
+  let palBtnRef = null;
   try {
-    const savedPal = resolveTopWindow().localStorage.getItem(PALETTE_KEY) || localStorage.getItem(PALETTE_KEY);
-    if (savedPal === 'mist-forest' || savedPal === 'porcelain-red') root.setAttribute('data-gz-palette', savedPal);
+    const savedPal = topWinRef.localStorage.getItem(PALETTE_KEY) || localStorage.getItem(PALETTE_KEY);
+    if (savedPal) applyCreatorPalette(savedPal, false);
   } catch (_) {}
+  const onExtPalette = (e) => {
+    const d = e && e.detail;
+    const p = typeof d === 'string' ? d : (d && d.palette);
+    if (p && p !== curPalette) applyCreatorPalette(p, false);
+  };
+  try { topWinRef.addEventListener('gz-v7-palette-changed', onExtPalette); } catch (_) {}
+  window.addEventListener('gz-v7-palette-changed', onExtPalette);
   const stageEl = el('div', embedded ? 'gz-cr-stage is-embedded' : 'gz-cr-stage');
   const toastEl = el('div', 'gz-toast');
   let toastTimer = 0;
@@ -130,6 +238,11 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   let megaOpen = false;
   let forceShowImmortal = false;
   let kmLibCache = null;
+  let guCatalogCache = null;
+  let guPickerOpen = false;
+  let guPickerTier = 'all'; // all | mortal | immortal | fanon
+  let guPickerDao = '全部';
+  let guPickerQuery = '';
   let deduceMatches = [];
   const pickedCoreGus = new Set();
 
@@ -145,7 +258,14 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     aptitude: '丙等资质',
     constitution: '无特殊体质',
     tianwai: '半个天外之魔（魂穿）',
-    school: '血道（前世感悟）、力道',
+    mainSchool: '力道',
+    subSchools: ['血道'],
+    subSchoolExtra: '',
+    school: '力道（主）/ 血道（辅）',
+    customPathOn: false,
+    customPathName: '',
+    customPathTier: CUSTOM_PATH_TIERS[0],
+    customPathDesc: '',
     appearance: '黑发黑瞳，面容干净沉静，气机内敛',
     note: '',
     life: '蛊师',
@@ -178,12 +298,41 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     wisdomHaloOn: false,
     wisdomHaloStyle: '大贤者',
     wisdomHaloCustom: '',
+    heavensWillOn: false,
     goal: '',
     landing: '',
     gus: [],
     kms: [],
     kmCommissions: [], // [{ cores: [...], direction, note }]
   };
+
+  function composeSchoolFields() {
+    const main = form.customPathOn && cleanLine(form.customPathName)
+      ? cleanLine(form.customPathName)
+      : (cleanLine(form.mainSchool) || '力道');
+    const subs = Array.from(new Set(
+      (form.subSchools || [])
+        .concat(cleanLine(form.subSchoolExtra).split(/[、，,;；/\s]+/))
+        .map((x) => x.trim())
+        .filter((x) => x && x !== main)
+    ));
+    const combined = subs.length ? `${main}（主）/ ${subs.join('、')}（辅）` : main;
+    form.school = combined;
+    return { main, subs, combined };
+  }
+
+  function parseSchoolIntoMainSub(rawSchool) {
+    const parts = String(rawSchool || '')
+      .replace(/（[^）]*）|\([^)]*\)/g, '')
+      .split(/[、，,;；/\s]+/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    if (!parts.length) return;
+    form.mainSchool = parts[0];
+    form.subSchools = parts.slice(1).filter((d) => CANON_DAOS.includes(d));
+    form.subSchoolExtra = parts.slice(1).filter((d) => !CANON_DAOS.includes(d)).join('、');
+    composeSchoolFields();
+  }
 
   function isImmortalMode() {
     return IMMORTAL_RANKS.has(form.realm) || ['蛊仙', '仙僵', '尊者'].includes(form.life);
@@ -254,6 +403,8 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
       form.aptitude = st.aptitude || sh.aptitude || '丙等资质';
       form.constitution = st.constitution || sh.constitution || '无特殊体质';
       form.school = st.school || sh.school || '力道';
+      form.customPathOn = false;
+      parseSchoolIntoMainSub(form.school);
       form.tianwai = st.tianwai || sh.tianwai || '半个天外之魔（魂穿）';
       form.appearance = st.appearance || sh.appearance || '';
       form.realm = st.realm || '三转';
@@ -299,6 +450,11 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     form.constitution = '无特殊体质';
     form.tianwai = '否（五域本地人）';
     form.school = '力道';
+    form.mainSchool = '力道';
+    form.subSchools = [];
+    form.subSchoolExtra = '';
+    form.customPathOn = false;
+    composeSchoolFields();
     form.appearance = '眉目沉稳，青灰劲装，指节带常年习武老茧';
     form.life = '蛊师';
     form.realm = '二转';
@@ -337,7 +493,20 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     lines.push('身份：');
     add('姓名', form.name); add('化名', form.alias); add('性别', form.gender); add('年龄', form.age);
     add('出身', form.origin); add('身份', form.identity); add('资质', form.aptitude);
-    add('体质', form.constitution); add('流派', form.school); add('天外之魔', form.tianwai);
+    const { main: mainDao, subs: subDaos, combined: combinedSchool } = composeSchoolFields();
+    add('体质', form.constitution);
+    add('主修流派', mainDao);
+    if (subDaos.length) add('辅修流派', subDaos.join('、'));
+    add('流派', combinedSchool);
+    if (form.customPathOn && cleanLine(form.customPathName)) {
+      const cpSpec = [
+        cleanLine(form.customPathName),
+        cleanLine(form.customPathTier),
+        cleanLine(form.customPathDesc) ? ('机理与克制：' + cleanLine(form.customPathDesc)) : '',
+      ].filter(Boolean).join('｜');
+      add('自创流派', cpSpec);
+    }
+    add('天外之魔', form.tianwai);
     add('外貌', form.appearance); add('备注', form.note);
     lines.push('修为：');
     add('生命层次', form.life || (imm ? '蛊仙' : '蛊师'));
@@ -420,12 +589,17 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
         lines.push('  — ' + [`方向：${c.direction}`, `核心蛊：${c.cores.join('、')}`, c.note ? `构想：${c.note}` : ''].filter(Boolean).join('｜'));
       });
     }
-    if (form.wisdomHaloOn) {
+    if (form.wisdomHaloOn || form.heavensWillOn) {
       lines.push('系统：');
-      add('智慧光晕', '启用');
-      add('智慧光晕风格', form.wisdomHaloStyle || '大贤者');
-      if (form.wisdomHaloStyle === '自定义风格' && cleanLine(form.wisdomHaloCustom)) {
-        add('智慧光晕自定义', form.wisdomHaloCustom);
+      if (form.wisdomHaloOn) {
+        add('智慧光晕', '启用');
+        add('智慧光晕风格', form.wisdomHaloStyle || '大贤者');
+        if (form.wisdomHaloStyle === '自定义风格' && cleanLine(form.wisdomHaloCustom)) {
+          add('智慧光晕自定义', form.wisdomHaloCustom);
+        }
+      }
+      if (form.heavensWillOn) {
+        add('天意纠偏', '启用');
       }
     }
     lines.push('任务：');
@@ -490,6 +664,16 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   navLeft.appendChild(routeTabs);
 
   const navRight = el('div', 'gz-nav-right');
+  const palBtn = el('button', 'gz-palette-pill');
+  palBtn.type = 'button';
+  palBtn.title = '一键切换冷白 / 雾绿 / 黑曜亮绿深色模式';
+  palBtnRef = palBtn;
+  applyCreatorPalette(curPalette, false);
+  palBtn.addEventListener('click', () => {
+    const idx = PALETTES.findIndex(([id]) => id === curPalette);
+    const next = PALETTES[(idx + 1) % PALETTES.length][0];
+    applyCreatorPalette(next, true);
+  });
   const kbBtn = el('button', 'gz-arrow-btn');
   kbBtn.type = 'button';
   kbBtn.setAttribute('aria-expanded', 'false');
@@ -497,6 +681,7 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   kbBtn.appendChild(el('span', 'gz-chev', '▾'));
   const replayBtn = el('button', 'gz-btn', '重播入场');
   replayBtn.type = 'button';
+  navRight.appendChild(palBtn);
   navRight.appendChild(kbBtn);
   navRight.appendChild(replayBtn);
   if (typeof onBackToNav === 'function') {
@@ -659,7 +844,157 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   addField(fGrid, 'aptitude', '资质', { type: 'select', options: APTITUDES });
   addField(fGrid, 'constitution', '特殊体质', { type: 'select', options: CONSTITUTIONS });
   addField(fGrid, 'tianwai', '天外之魔', { type: 'select', options: TIANWAI_OPTS });
-  addField(fGrid, 'school', '主修流派', { placeholder: '如：力道、血道、宙道、剑道' });
+  const mainDaoWrap = addField(fGrid, 'mainSchool', '主修流派（点选或手填）', { placeholder: '如：力道 / 剑道 / 魂道 / 自创流派' });
+  const subDaoWrap = addField(fGrid, 'subSchoolExtra', '辅修流派（多选兼修 · 选填）', { placeholder: '可点下方胶囊，也可手填其他辅修' });
+  const pathToolsWrap = el('div', 'gz-cr-field is-full');
+  const mainDaoLbl = el('div', 'gz-sub', '主修速选（点选后挑蛊器将自动联动该道系）：');
+  const mainDaoPills = el('div', 'gz-dao-pills');
+  const subDaoLbl = el('div', 'gz-sub', '辅修多选（可兼修 1~3 道，再次点击取消）：');
+  subDaoLbl.style.marginTop = '4px';
+  const subDaoPills = el('div', 'gz-dao-pills');
+  pathToolsWrap.appendChild(mainDaoLbl);
+  pathToolsWrap.appendChild(mainDaoPills);
+  pathToolsWrap.appendChild(subDaoLbl);
+  pathToolsWrap.appendChild(subDaoPills);
+
+  // ✨ 开局自创流派工作台
+  const cpHead = el('div', 'gz-cr-subsec-head');
+  cpHead.style.marginTop = '6px';
+  cpHead.appendChild(el('strong', '', '✨ 开局自创流派（独创一脉 · AI 全程尊重独立道痕与机理）'));
+  const cpToggleBtn = el('button', 'gz-btn', '未开启 · 点此自创流派');
+  cpToggleBtn.type = 'button';
+  cpToggleBtn.style.minHeight = '28px';
+  cpToggleBtn.addEventListener('click', () => {
+    form.customPathOn = !form.customPathOn;
+    if (form.customPathOn && !cleanLine(form.customPathName)) {
+      form.customPathName = '电磁道';
+      form.customPathDesc = CUSTOM_PATH_SAMPLES[0][1];
+    }
+    composeSchoolFields();
+    syncPathUI();
+    refreshPreview();
+  });
+  cpHead.appendChild(cpToggleBtn);
+  pathToolsWrap.appendChild(cpHead);
+
+  const cpBox = el('div', 'gz-custom-path-box');
+  const cpSampleRow = el('div', 'gz-dao-pills');
+  cpSampleRow.appendChild(el('span', 'gz-sub', '灵感模板：'));
+  CUSTOM_PATH_SAMPLES.forEach(([nm, desc, sampleGu]) => {
+    const sb = el('button', 'gz-dao-pill', `示例 · ${nm}`);
+    sb.type = 'button';
+    sb.addEventListener('click', () => {
+      form.customPathOn = true;
+      form.customPathName = nm;
+      form.customPathDesc = desc;
+      cpGuNameIn.value = sampleGu;
+      composeSchoolFields();
+      syncPathUI();
+      refreshPreview();
+      toast(`已套用自创流派示例：${nm}（可自由修改）`);
+    });
+    cpSampleRow.appendChild(sb);
+  });
+  cpBox.appendChild(cpSampleRow);
+
+  const cpRow1 = el('div', 'gz-cr-mini-row');
+  const cpNameIn = el('input', 'gz-cr-input-rect'); cpNameIn.placeholder = '自创流派名（如：电磁道 / 机械道 / 星核道）';
+  cpNameIn.addEventListener('input', () => { form.customPathName = cpNameIn.value; composeSchoolFields(); refreshPreview(); });
+  const cpTierSel = el('select', 'gz-cr-select'); populateSelect(cpTierSel, CUSTOM_PATH_TIERS);
+  cpTierSel.addEventListener('change', () => { form.customPathTier = cpTierSel.value; refreshPreview(); });
+  cpRow1.appendChild(cpNameIn); cpRow1.appendChild(cpTierSel);
+  cpBox.appendChild(cpRow1);
+
+  const cpDescIn = el('textarea', 'gz-cr-textarea');
+  cpDescIn.placeholder = '核心机理、攻防特色与克制/天敌关系（例如：以电生磁、以磁御金雷，克制金道与阵法，畏强水道绝缘与宙道镇压）';
+  cpDescIn.style.minHeight = '54px';
+  cpDescIn.addEventListener('input', () => { form.customPathDesc = cpDescIn.value; refreshPreview(); });
+  cpBox.appendChild(cpDescIn);
+
+  const cpGuRow = el('div', 'gz-cr-mini-row');
+  const cpGuNameIn = el('input', 'gz-cr-input-rect'); cpGuNameIn.placeholder = '起手自创蛊名（如：电磁蛊）';
+  const cpGuRankSel = el('select', 'gz-cr-select'); populateSelect(cpGuRankSel, RANKS.slice(1)); cpGuRankSel.value = '二转';
+  const cpGuAddBtn = el('button', 'gz-btn is-red', '＋ 铸入空窍并设本命');
+  cpGuAddBtn.type = 'button';
+  cpGuAddBtn.addEventListener('click', () => {
+    const gnm = cleanLine(cpGuNameIn.value);
+    const pnm = cleanLine(form.customPathName) || '自创道';
+    if (!gnm) { toast('请先填写起手自创蛊名称', true); return; }
+    form.gus.push({
+      name: gnm, turn: cpGuRankSel.value, dao: pnm, state: '活跃',
+      storage: isImmortalMode() ? '仙窍' : '空窍', source: `自创流派·${pnm}`,
+    });
+    form.bengu = `${gnm}（${cpGuRankSel.value}·活跃）`;
+    if (inputs.bengu) inputs.bengu.value = form.bengu;
+    cpGuNameIn.value = '';
+    renderGuAndKm();
+    refreshPreview();
+    toast(`已铸造自创蛊「${gnm}」入窍并设为本命蛊！`);
+  });
+  cpGuRow.appendChild(cpGuNameIn); cpGuRow.appendChild(cpGuRankSel); cpGuRow.appendChild(cpGuAddBtn);
+  cpBox.appendChild(cpGuRow);
+  pathToolsWrap.appendChild(cpBox);
+  fGrid.appendChild(pathToolsWrap);
+
+  function syncPathUI() {
+    composeSchoolFields();
+    mainDaoPills.replaceChildren();
+    QUICK_PICK_DAOS.slice(0, 14).forEach((d) => {
+      const active = !form.customPathOn && form.mainSchool === d;
+      const b = el('button', active ? 'gz-dao-pill is-active' : 'gz-dao-pill', d);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        form.customPathOn = false;
+        form.mainSchool = d;
+        form.subSchools = form.subSchools.filter((x) => x !== d);
+        guPickerDao = d;
+        syncPathUI();
+        if (guPickerOpen) renderGuPickerResults();
+        refreshPreview();
+      });
+      mainDaoPills.appendChild(b);
+    });
+    subDaoPills.replaceChildren();
+    QUICK_PICK_DAOS.slice(0, 14).forEach((d) => {
+      const picked = form.subSchools.includes(d);
+      const b = el('button', picked ? 'gz-dao-pill is-active' : 'gz-dao-pill', (picked ? '✓ ' : '') + d);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        if (form.subSchools.includes(d)) form.subSchools = form.subSchools.filter((x) => x !== d);
+        else if (form.subSchools.length < 4) form.subSchools = form.subSchools.concat(d);
+        else toast('辅修流派建议最多选 4 个，避免道痕冲突过大', true);
+        syncPathUI();
+        refreshPreview();
+      });
+      subDaoPills.appendChild(b);
+    });
+    cpBox.hidden = !form.customPathOn;
+    cpToggleBtn.textContent = form.customPathOn ? `已开启 · ${cleanLine(form.customPathName) || '自创流派'}` : '未开启 · 点此自创流派';
+    cpToggleBtn.className = form.customPathOn ? 'gz-btn is-red' : 'gz-btn';
+    if (cpNameIn.value !== form.customPathName) cpNameIn.value = form.customPathName;
+    if (cpTierSel.value !== form.customPathTier) cpTierSel.value = form.customPathTier;
+    if (cpDescIn.value !== form.customPathDesc) cpDescIn.value = form.customPathDesc;
+    if (inputs.mainSchool) inputs.mainSchool.value = form.customPathOn && cleanLine(form.customPathName) ? form.customPathName : form.mainSchool;
+    if (inputs.subSchoolExtra) {
+      const combinedSub = Array.from(new Set((form.subSchools || []).concat(cleanLine(form.subSchoolExtra).split(/[、，,;；/\s]+/).filter(Boolean)))).join('、');
+      inputs.subSchoolExtra.placeholder = combinedSub ? `已选：${combinedSub}（可继续手填）` : '可点下方胶囊，也可手填其他辅修';
+    }
+  }
+  if (inputs.mainSchool) {
+    inputs.mainSchool.addEventListener('input', () => {
+      form.customPathOn = false;
+      form.mainSchool = inputs.mainSchool.value;
+      composeSchoolFields();
+      refreshPreview();
+    });
+  }
+  if (inputs.subSchoolExtra) {
+    inputs.subSchoolExtra.addEventListener('input', () => {
+      form.subSchoolExtra = inputs.subSchoolExtra.value;
+      composeSchoolFields();
+      refreshPreview();
+    });
+  }
   addField(fGrid, 'insights', '流派境界', { placeholder: '如：力道：大师；剑道：宗师' });
   addField(fGrid, 'bengu', '本命蛊', { required: true, placeholder: '如：春秋蝉（六转·休眠）' });
   addField(fGrid, 'origin', '出身来历', { placeholder: '家族、宗门、散修背景' });
@@ -877,6 +1212,30 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
   }
   syncHaloUI();
 
+  // ── ✨ 可选硬核开关：天意纠偏 · 宿命盯防（默认关闭，0 Token） ──
+  const hwBar = el('div', 'gz-cr-subsec-head');
+  const hwLbl = el('strong', '', '天意纠偏 · 宿命盯防（可选硬核）');
+  hwLbl.style.fontSize = '13px';
+  const hwToggleBtn = el('button', 'gz-btn', '默认关闭 · 自由推进');
+  hwToggleBtn.type = 'button';
+  hwToggleBtn.style.minHeight = '28px';
+  hwToggleBtn.addEventListener('click', () => {
+    form.heavensWillOn = !form.heavensWillOn;
+    syncHeavensWillUI();
+    refreshPreview();
+  });
+  hwBar.appendChild(hwLbl);
+  hwBar.appendChild(hwToggleBtn);
+  formCard.appendChild(hwBar);
+  const hwNote = el('div', 'gz-sub', '关闭时完全按你的自由意志推演（0 Token），随时可通过大命簿「原著剧情罗盘」手动回轨；开启后，若大幅刺激命定尊者、破坏义天山前方源机缘/扼杀其成长或剧烈篡改五域大势，天意将逐步抬高盯防度，以兽潮、灾劫、正魔强者与替补机缘出手纠偏（入局后亦可在控制中心随时开关）。');
+  hwNote.style.marginTop = '-4px';
+  formCard.appendChild(hwNote);
+  function syncHeavensWillUI() {
+    hwToggleBtn.textContent = form.heavensWillOn ? '已开启 · 宿命盯防生效' : '默认关闭 · 自由推进';
+    hwToggleBtn.className = form.heavensWillOn ? 'gz-btn is-red' : 'gz-btn';
+  }
+  syncHeavensWillUI();
+
   leftCol.appendChild(formCard);
 
   function renderImmortalLists() {
@@ -935,10 +1294,13 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     syncAllUI();
     toast('已恢复当前阶段原著默认核心蛊配置');
   });
-  const guKbBtn = el('button', 'gz-btn', '从图鉴挑选加蛊');
+  const guKbBtn = el('button', 'gz-btn', '全图鉴弹窗');
   guKbBtn.type = 'button'; guKbBtn.style.minHeight = '28px'; guKbBtn.style.padding = '2px 10px';
   guKbBtn.addEventListener('click', () => kb.open(isImmortalMode() ? 'immortal' : 'mortal', guKbBtn));
+  const guDaoPickBtn = el('button', 'gz-btn is-red', '按道系挑蛊 ▾');
+  guDaoPickBtn.type = 'button'; guDaoPickBtn.style.minHeight = '28px'; guDaoPickBtn.style.padding = '2px 10px';
   guHeadBtns.appendChild(guResetBtn);
+  guHeadBtns.appendChild(guDaoPickBtn);
   guHeadBtns.appendChild(guKbBtn);
   guHead.appendChild(guTitle);
   guHead.appendChild(guHeadBtns);
@@ -946,6 +1308,150 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
 
   const guTags = el('div', 'gz-gu-tags');
   guCard.appendChild(guTags);
+
+  // ✨ 嵌入式「按道系 + 品阶筛选挑蛊器」（覆盖 952 只凡蛊/仙蛊/二创蛊）
+  const guPickerBox = el('div', 'gz-gu-picker-box');
+  guPickerBox.hidden = true;
+  const gpTopRow = el('div', 'gz-cr-mini-row');
+  const gpTierSel = el('select', 'gz-cr-select');
+  populateSelect(gpTierSel, [
+    { value: 'all', label: '全部品阶（凡+仙+二创）' },
+    { value: 'mortal', label: '凡蛊（1~5转 · 490只）' },
+    { value: 'immortal', label: '仙蛊（6~9转 · 242只）' },
+    { value: 'fanon', label: '二创外挂蛊（220项）' },
+  ]);
+  gpTierSel.addEventListener('change', () => { guPickerTier = gpTierSel.value; renderGuPickerResults(); });
+  const gpDaoSel = el('select', 'gz-cr-select');
+  populateSelect(gpDaoSel, ['全部', ...CANON_DAOS, '二创特化', '综合/其他']);
+  gpDaoSel.addEventListener('change', () => { guPickerDao = gpDaoSel.value; renderGuPickerResults(); });
+  const gpSearchIn = el('input', 'gz-cr-input-rect');
+  gpSearchIn.placeholder = '搜蛊名或能力关键词…';
+  gpSearchIn.addEventListener('input', () => { guPickerQuery = gpSearchIn.value.trim(); renderGuPickerResults(); });
+  gpTopRow.appendChild(gpTierSel); gpTopRow.appendChild(gpDaoSel); gpTopRow.appendChild(gpSearchIn);
+  guPickerBox.appendChild(gpTopRow);
+
+  const gpQuickPills = el('div', 'gz-dao-pills');
+  guPickerBox.appendChild(gpQuickPills);
+  const gpStatus = el('div', 'gz-sub', '点击「按道系挑蛊」自动加载全量 952 只蛊虫目录');
+  guPickerBox.appendChild(gpStatus);
+  const gpGrid = el('div', 'gz-gu-picker-grid');
+  guPickerBox.appendChild(gpGrid);
+  guCard.appendChild(guPickerBox);
+
+  async function loadGuCatalog() {
+    if (guCatalogCache) return guCatalogCache;
+    gpStatus.textContent = '正在加载凡蛊(490) + 仙蛊(242) + 二创(220) 全量蛊虫库并按道系分类…';
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 9000);
+    const [mRaw, iRaw, fRaw] = await Promise.all([
+      fetch(base + 'knowledge/mortal_gu.json', { signal: ctrl.signal, cache: 'force-cache' }).then((r) => r.json()).catch(() => []),
+      fetch(base + 'knowledge/immortal_gu.json', { signal: ctrl.signal, cache: 'force-cache' }).then((r) => r.json()).catch(() => []),
+      fetch(base + 'knowledge/fanon.json', { signal: ctrl.signal, cache: 'force-cache' }).then((r) => r.json()).catch(() => []),
+    ]);
+    clearTimeout(tm);
+    const mapList = (raw, cat) => (Array.isArray(raw) ? raw : (raw.items || [])).map((it) => {
+      const rank = guessRankFromTag(it.tag, it.b);
+      return {
+        name: cleanLine(it.t),
+        cat,
+        rank: cat === 'immortal' && !IMMORTAL_RANKS.has(rank) ? '六转' : rank,
+        dao: inferGuDao(it, cat),
+        desc: cleanLine(it.b).slice(0, 96),
+      };
+    }).filter((x) => x.name);
+    guCatalogCache = [
+      ...mapList(mRaw, 'mortal'),
+      ...mapList(iRaw, 'immortal'),
+      ...mapList(fRaw, 'fanon'),
+    ];
+    return guCatalogCache;
+  }
+
+  function renderGuPickerResults() {
+    gpQuickPills.replaceChildren();
+    const mainD = CANON_DAOS.includes(form.mainSchool) ? form.mainSchool : null;
+    const pills = ['全部', ...(mainD ? [mainD] : []), '力道', '血道', '剑道', '魂道', '智道', '炎道', '冰雪道', '雷道', '光道', '暗道', '宙道', '宇道', '运道'];
+    Array.from(new Set(pills)).forEach((d) => {
+      const b = el('button', guPickerDao === d ? 'gz-dao-pill is-active' : 'gz-dao-pill', d === mainD ? `★ ${d}` : d);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        guPickerDao = d;
+        gpDaoSel.value = d;
+        renderGuPickerResults();
+      });
+      gpQuickPills.appendChild(b);
+    });
+    if (gpDaoSel.value !== guPickerDao && Array.from(gpDaoSel.options).some((o) => o.value === guPickerDao)) {
+      gpDaoSel.value = guPickerDao;
+    }
+    if (!guCatalogCache) return;
+    const q = guPickerQuery.toLowerCase();
+    const filtered = guCatalogCache.filter((g) => {
+      if (guPickerTier !== 'all' && g.cat !== guPickerTier) return false;
+      if (guPickerDao !== '全部' && g.dao !== guPickerDao) return false;
+      if (q && !`${g.name} ${g.dao} ${g.rank} ${g.desc}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    gpStatus.textContent = `当前筛选命中 ${filtered.length} 只蛊虫（共 ${guCatalogCache.length} 只 · 展示前 ${Math.min(40, filtered.length)} 只）`;
+    gpGrid.replaceChildren();
+    if (!filtered.length) {
+      gpGrid.appendChild(el('div', 'gz-sub', '该道系/品阶下暂无匹配蛊虫，可切换「全部」或直接手动输入添加。'));
+      return;
+    }
+    filtered.slice(0, 40).forEach((g) => {
+      const row = el('div', 'gz-gu-pick-row');
+      const hd = el('div', 'gz-gu-pick-head');
+      hd.appendChild(el('strong', '', g.name));
+      hd.appendChild(el('span', 'gz-pill-tag', `${g.rank}·${g.dao}`));
+      row.appendChild(hd);
+      row.appendChild(el('div', 'gz-gu-pick-desc', g.desc || '原著/二创图鉴收录'));
+      const act = el('div', 'gz-compass-actions');
+      const bAdd = el('button', 'gz-btn is-black', '＋ 加蛊');
+      bAdd.type = 'button'; bAdd.style.minHeight = '26px'; bAdd.style.padding = '2px 9px'; bAdd.style.fontSize = '11.5px';
+      bAdd.addEventListener('click', () => {
+        form.gus.push({
+          name: g.name, turn: g.rank, dao: g.dao, state: '活跃',
+          storage: isImmortalMode() ? '仙窍' : '空窍',
+          source: g.cat === 'fanon' ? '二创外挂图鉴' : '按道系挑蛊器',
+        });
+        renderGuAndKm(); refreshPreview();
+        toast(`已加入空窍：${g.name}（${g.rank}·${g.dao}）`);
+      });
+      const bBen = el('button', 'gz-btn', '设为本命');
+      bBen.type = 'button'; bBen.style.minHeight = '26px'; bBen.style.padding = '2px 9px'; bBen.style.fontSize = '11.5px';
+      bBen.addEventListener('click', () => {
+        if (!form.gus.some((x) => x.name === g.name)) {
+          form.gus.push({
+            name: g.name, turn: g.rank, dao: g.dao, state: '活跃',
+            storage: isImmortalMode() ? '仙窍' : '空窍',
+            source: g.cat === 'fanon' ? '二创外挂图鉴' : '按道系挑蛊器',
+          });
+        }
+        form.bengu = `${g.name}（${g.rank}·活跃）`;
+        if (inputs.bengu) inputs.bengu.value = form.bengu;
+        renderGuAndKm(); refreshPreview();
+        toast(`已将「${g.name}」设为本命蛊并入窍！`);
+      });
+      act.appendChild(bAdd); act.appendChild(bBen);
+      row.appendChild(act);
+      gpGrid.appendChild(row);
+    });
+  }
+
+  guDaoPickBtn.addEventListener('click', async () => {
+    guPickerOpen = !guPickerOpen;
+    guPickerBox.hidden = !guPickerOpen;
+    guDaoPickBtn.textContent = guPickerOpen ? '收起道系挑蛊 ▴' : '按道系挑蛊 ▾';
+    if (guPickerOpen) {
+      if (CANON_DAOS.includes(form.mainSchool) && guPickerDao === '全部') guPickerDao = form.mainSchool;
+      try {
+        await loadGuCatalog();
+        renderGuPickerResults();
+      } catch (_) {
+        gpStatus.textContent = '蛊虫目录加载超时，可改用「全图鉴弹窗」或手动输入。';
+      }
+    }
+  });
 
   const guAddRow = el('div', 'gz-gu-add-row');
   const guNameIn = el('input', 'gz-cr-input-rect'); guNameIn.placeholder = '输入原著蛊、仙蛊或二创蛊名';
@@ -1265,9 +1771,11 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
     }
     syncImmortalVisibility();
     syncHaloUI();
+    syncHeavensWillUI();
     Object.entries(inputs).forEach(([k, ctrl]) => {
       if (form[k] !== undefined && ctrl.value !== String(form[k])) ctrl.value = String(form[k]);
     });
+    syncPathUI();
     renderImmortalLists();
     renderGuAndKm();
     refreshPreview();
@@ -1337,6 +1845,8 @@ export function mountCreator({ container, baseUrl = './', onSubmitFillCard = nul
       clearIntroTimers();
       clearTimeout(toastTimer);
       document.removeEventListener('keydown', onKeydown);
+      try { topWinRef.removeEventListener('gz-v7-palette-changed', onExtPalette); } catch (_) {}
+      window.removeEventListener('gz-v7-palette-changed', onExtPalette);
       kb.destroy();
       root.remove();
     },

@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>蛊真人 V7 · 桌面+手机双端真跨框联调台</title>
-<link rel="stylesheet" href="./styles/v6-tokens.css">
+<link rel="stylesheet" href="./styles/v6-tokens.css?rev=7.2.0">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; overflow-x: hidden; }
@@ -57,6 +57,12 @@
 if (location.search.includes('st_mobile_trap=1')) document.documentElement.classList.add('st-mobile-trap');
 if (location.search.includes('st_scroll_trap=1')) document.documentElement.classList.add('st-scroll-trap');
 if (location.search.includes('st_dark_trap=1')) document.documentElement.classList.add('st-dark-trap');
+try {
+  const _p = localStorage.getItem('gzr-v7:palette');
+  if (_p === 'obsidian-green' || _p === 'mist-forest' || _p === 'porcelain-red') document.documentElement.setAttribute('data-gz-palette', _p);
+  const _m = localStorage.getItem('gzr-v7:story-mode');
+  if (_m === 'native' || _m === 'card') document.documentElement.setAttribute('data-gz-story-mode', _m);
+} catch (_) {}
 </script>
 </head>
 <body>
@@ -75,19 +81,19 @@ if (location.search.includes('st_dark_trap=1')) document.documentElement.classLi
   <main class="h-main">
     <section class="h-view" id="viewFloor">
       <div class="h-floor-col">
-        <details open style="margin:0 auto;max-width:780px;width:100%;border:1px solid rgba(27,73,101,.20);border-radius:16px;background:#eef5fa;color:#111318;box-shadow:0 6px 20px rgba(27,73,101,.08);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;"><summary style="cursor:pointer;list-style:none;padding:9px 16px;font-size:12.5px;font-weight:700;color:#1b4965;display:flex;align-items:center;justify-content:space-between;user-select:none;gap:8px;"><span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#1b4965;margin-right:8px;vertical-align:middle;"></span>无限智慧光晕 · 大贤者</span><span style="font-size:11px;color:#464c5a;font-weight:500;">收起 / 展开 ▾</span></summary><div style="margin:0;padding:12px 16px 14px;border-top:1px solid rgba(27,73,101,.14);background:#ffffff;color:#111318;font-size:13.5px;line-height:1.78;white-space:pre-wrap;overflow-wrap:anywhere;">告。依据当前已知情报：第六次地灾迫近，狐仙福地库存仙元石 68 块。
+        <details open class="gz-halo-card" style="margin:0 auto;max-width:780px;width:100%;border:1px solid rgba(27,73,101,.20);border-radius:16px;background:#eef5fa;color:#111318;box-shadow:0 6px 20px rgba(27,73,101,.08);overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;"><summary class="gz-halo-sum" style="cursor:pointer;list-style:none;padding:9px 16px;font-size:12.5px;font-weight:700;color:#1b4965;display:flex;align-items:center;justify-content:space-between;user-select:none;gap:8px;"><span><span class="gz-halo-dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#1b4965;margin-right:8px;vertical-align:middle;"></span>无限智慧光晕 · 大贤者</span><span style="font-size:11px;color:#464c5a;font-weight:500;">收起 / 展开 ▾</span></summary><div class="gz-halo-body" style="margin:0;padding:12px 16px 14px;border-top:1px solid rgba(27,73,101,.14);background:#ffffff;color:#111318;font-size:13.5px;line-height:1.78;white-space:pre-wrap;overflow-wrap:anywhere;">告。依据当前已知情报：第六次地灾迫近，狐仙福地库存仙元石 68 块。
 解：优先入宝黄天采买六转防御或食道食料，切忌孤注一掷耗尽青提仙元。
 注：未知盲区——中洲十大古派近期动向尚未探明，建议保留定仙游脱身余量。</div></details>
 
-        <article class="h-prose-sheet">
-          <div style="display:flex;justify-content:space-between;font-size:12px;color:#525866;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid rgba(17,19,24,.09)">
-            <span style="display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#111318"><span class="h-dot"></span>蛊真人 · 演义</span>
-            <span>V7.1 全端排印</span>
+        <div class="gz-story-card" data-gz-story-renderer="7.2.0">
+          <div class="gz-story-head">
+            <span class="gz-story-brand"><span class="gz-story-dot" aria-hidden="true"></span>蛊真人 · 演义</span>
+            <span class="gz-story-ver">V7.2 排印</span>
           </div>
-          <div class="h-prose-body">
-            <p>狐仙福地荡魂山下，粉红水晶石林间风声轻拂。本页在隐藏 0×0 子 iframe 中预挂载大命簿，联调福地状态、宝黄天换皮小手机（含独立 API 砍价交割写回 MVU）、无限智慧光晕控制中心与沙盒自定义年份创角。</p>
+          <div class="gz-story-body">
+            <p>狐仙福地荡魂山下，粉红水晶石林间风声轻拂。除却仅凭微弱电荷便能维持运转的本命<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【电磁蛊】</span>之外，化作白虹形态的<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【光虹蛊】</span>与二转<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【月芒蛊】</span>皆在空窍边缘沉浮——<strong>V7.2 原生正文容器不再吞掉任何外部预设 HTML 发光标签</strong>，并同步响应冷白 / 雾绿 / 黑曜亮绿深色与极简原生模式。</p>
           </div>
-        </article>
+        </div>
 
         <iframe id="simHudFrame" class="h-iframe-sim" style="height:560px" title="模拟状态栏子框"></iframe>
       </div>
@@ -111,9 +117,9 @@ if (location.search.includes('st_dark_trap=1')) document.documentElement.classLi
   window.__GZ_V6_MOCK_DATA__ = {
     _变量版本: '6.0.0',
     线路: '方源线',
-    身份: { 姓名: '方源', 化名: '沙黄', 性别: '男', 年龄: '二十余岁', 身份: '狐仙福地之主', 资质: '甲等九成', 体质: '仙僵之躯', 流派: '力道、星道、宙道', 本命蛊: '春秋蝉（六转·休眠）' },
+    身份: { 姓名: '方源', 化名: '沙黄', 性别: '男', 年龄: '二十余岁', 身份: '狐仙福地之主', 资质: '甲等九成', 体质: '仙僵之躯', 流派: '力道（主）/ 星道、宙道（辅）', 主修流派: '力道', 辅修流派: '星道、宙道', 自创流派: '', 本命蛊: '春秋蝉（六转·休眠）' },
     修为: { 生命层次: '蛊仙', 境界: '六转', 小境界: '二地灾', 真元: '青提仙元', 真元余量: '100%', 仙元储备: '青提仙元 28 颗', 特殊能源: '无', 伤势与状态: '完好 · 仙窍稳固', 战力评估: '六转顶尖战力' },
-    剧情阶段: { 当前阶段: '10_卷4上·仙僵经营', 纪年: '方源二十余岁', 天数: 128 },
+    剧情阶段: { 当前阶段: '10_卷4上·仙僵经营', 当前章节: 'V4-058 · 暴利！', 纪年: '方源二十余岁', 天数: 128 },
     时间地点: { 所在区域: '中洲', 当前地点: '天梯山 · 狐仙福地', 当前时间: '晴昼' },
     资源: {
       元石: 8500,
@@ -159,7 +165,10 @@ if (location.search.includes('st_dark_trap=1')) document.documentElement.classLi
     },
     任务: { 当前任务: { '筹备第六次地灾': '入宝黄天采购防御仙材与喂养食料' }, 任务记录: {} },
     近期事件: { '宝黄天开市': '胆识蛊热销中洲，仙元石储备增至 68 块。' },
-    系统: { 智慧光晕: { 启用: true, 风格: '大贤者', 自定义风格: '' } },
+    系统: {
+      智慧光晕: { 启用: true, 风格: '大贤者', 自定义风格: '' },
+      天意纠偏: { 启用: false, 盯防度: 18, 触发记录: '尚未触发天意警觉' },
+    },
   };
 
   // 离线联调模拟宝黄天 LLM（支持测试实时砍价、[[OFFER:...]] 解析与神念刷新容错解析）
@@ -219,7 +228,7 @@ if (location.search.includes('st_dark_trap=1')) document.documentElement.classLi
     document.getElementById('viewNav').hidden = v !== 'nav';
     if (v === 'creator' && !crLoaded) {
       crLoaded = true;
-      crFrame.src = './creator.html?embed=1&skip=1&rev=7.1.4';
+      crFrame.src = './creator.html?embed=1&skip=1&rev=7.2.0';
     }
     if (v === 'nav' && !navInst) {
       navInst = mountNav({ container: document.getElementById('viewNav'), baseUrl: './', embedded: true, onEnterCreator: () => switchView('creator') });

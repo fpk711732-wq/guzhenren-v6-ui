@@ -5,17 +5,31 @@
  *   底部扁圆悬浮栏、挤压左推留白顶落切页、左侧正红细条四仪抽屉、iOS 液体玻璃知识库与 C1 数据绑定
  */
 import { createKbModal, resolveTopWindow, ensureStylesheetInDoc } from './lib/kb-modal.mjs';
-import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.1.4';
+import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.2.0';
 import { mutateMvuStatData } from './lib/mvu-bridge.mjs';
 import { resolveFangYuanStagePortrait, resolveCharacterPortrait, FANGYUAN_STAGES, FANGYUAN_CLONES } from './lib/portraits.mjs';
 
-const VERSION = '7.1.4';
+const VERSION = '7.2.0';
 const BHT_EARLY_KEY = 'gzr-v7:bht-early-unlock';
 const PALETTE_KEY = 'gzr-v7:palette';
+const STORY_MODE_KEY = 'gzr-v7:story-mode';
 const PALETTES = [
-  ['porcelain-red', '冷白·正红', '冷白 · 银灰 · 信号正红（默认东方精密白瓷）'],
-  ['mist-forest', '雾绿·森绿', '雾绿 · 森林绿 · 亮绿（清透仙窍生机仪表盘）'],
+  ['porcelain-red', '冷白·正红', '冷白 · 银灰 · 信号正红（默认东方精密白瓷）', ['#ffffff', '#dce2e7', '#e01e2b']],
+  ['mist-forest', '雾绿·森绿', '雾绿 · 森林绿 · 亮绿（清透仙窍生机仪表盘）', ['#dde8e0', '#153922', '#39c756']],
+  ['obsidian-green', '黑曜·亮绿', '大面积黑曜黑 · 透白磨砂卡 · 亮绿点缀（深色护眼）', ['#080a0e', '#dde5e1', '#39e56a']],
 ];
+function normalizePalette(v) {
+  return (v === 'mist-forest' || v === 'obsidian-green') ? v : 'porcelain-red';
+}
+function readHeavensWillState(sd) {
+  const hw = (sd && sd.系统 && sd.系统.天意纠偏) || {};
+  const w = Number(hw.盯防度);
+  return {
+    enabled: hw.启用 === true || hw.启用 === 'true' || hw.启用 === '开启',
+    watch: Number.isFinite(w) ? Math.max(0, Math.min(100, Math.round(w))) : 0,
+    log: (typeof hw.触发记录 === 'string' && hw.触发记录.trim()) || '',
+  };
+}
 const HALO_STYLES = [
   ['大贤者', '史莱姆大贤者风：无机质冷静，「告。……解：……」直给最优解与情报盲区'],
   ['原著智道推演', '《蛊真人》智道推演：念头如电、冷峻克制，直指蛊道生克与利益破绽'],
@@ -241,11 +255,21 @@ export function mountPanel(options = {}) {
   root.setAttribute('data-gz-reduced', 'false');
   function readSavedPalette() {
     try {
-      const v = topWin.localStorage.getItem(PALETTE_KEY);
-      return v === 'mist-forest' ? 'mist-forest' : 'porcelain-red';
+      return normalizePalette(topWin.localStorage.getItem(PALETTE_KEY));
     } catch (_) { return 'porcelain-red'; }
   }
-  root.setAttribute('data-gz-palette', readSavedPalette());
+  function readSavedStoryMode() {
+    try {
+      return topWin.localStorage.getItem(STORY_MODE_KEY) === 'native' ? 'native' : 'card';
+    } catch (_) { return 'card'; }
+  }
+  const initPal = readSavedPalette();
+  const initStoryMode = readSavedStoryMode();
+  root.setAttribute('data-gz-palette', initPal);
+  try {
+    doc.documentElement.setAttribute('data-gz-palette', initPal);
+    doc.documentElement.setAttribute('data-gz-story-mode', initStoryMode);
+  } catch (_) {}
   doc.body.appendChild(root);
 
   const shell = el('dialog', 'gz-overlay-shell');
@@ -391,11 +415,133 @@ export function mountPanel(options = {}) {
     fyStageDrawerOpen: false,
     cloneAddOpen: false,
     resAddOpen: false,
-    palette: readSavedPalette(),
+    palette: initPal,
+    storyMode: initStoryMode,
+    storyCatalog: null,
+    storyCatalogLoading: false,
+    volChapters: {},
+    volChaptersLoading: {},
+    expandedArcs: {},
+    compassSearch: '',
+    compassVol: 1,
     tabTimers: [],
     toastTimer: 0,
     destroyed: false,
   };
+
+  const pad3 = (n) => String(n).padStart(3, '0');
+
+  async function loadStoryCatalog() {
+    if (state.storyCatalog || state.storyCatalogLoading) return state.storyCatalog;
+    state.storyCatalogLoading = true;
+    try {
+      const ctrl = new AbortController();
+      const tm = topWin.setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(baseUrl + 'lib/story-chapters.json?rev=7.2.0', { signal: ctrl.signal, cache: 'default' });
+      topWin.clearTimeout(tm);
+      if (res.ok) {
+        const j = await res.json();
+        if (j && Array.isArray(j.volumes)) {
+          state.storyCatalog = j;
+          if (state.data) renderEvents(state.data);
+        }
+      }
+    } catch (_) {
+    } finally {
+      state.storyCatalogLoading = false;
+    }
+    return state.storyCatalog;
+  }
+
+  async function loadVolumeChapters(vol) {
+    const key = String(vol);
+    if (state.volChapters[key] || state.volChaptersLoading[key]) return state.volChapters[key] || null;
+    state.volChaptersLoading[key] = true;
+    try {
+      const ctrl = new AbortController();
+      const tm = topWin.setTimeout(() => ctrl.abort(), 10000);
+      const res = await fetch(baseUrl + `lib/chapters/vol${vol}.json?rev=7.2.0`, { signal: ctrl.signal, cache: 'default' });
+      topWin.clearTimeout(tm);
+      if (res.ok) {
+        const j = await res.json();
+        if (j && Array.isArray(j.chapters)) {
+          state.volChapters[key] = j.chapters;
+          if (state.data && state.activeTab === 'events') renderEvents(state.data);
+        }
+      }
+    } catch (_) {
+    } finally {
+      state.volChaptersLoading[key] = false;
+    }
+    return state.volChapters[key] || null;
+  }
+
+  function resolveCurrentChapter(catalog, sd) {
+    if (!catalog || !Array.isArray(catalog.volumes)) return { curArc: null, curCh: null, nextCh: null, curVol: 1, curNum: 1 };
+    const arcs = catalog.volumes.flatMap((v) => (v.arcs || v.chapters || []).map((a) => ({ ...a, vol: v.vol, volName: v.name })));
+    const st = (sd && sd.剧情阶段) || {};
+    const chapStr = String(st.当前章节 || '');
+    const stageStr = String(st.当前阶段 || '');
+    let curVol = 0, curNum = 0, curArc = null;
+
+    const m3 = chapStr.match(/(V([1-6])-(\d{3}))/i);
+    if (m3) {
+      curVol = parseInt(m3[2], 10);
+      curNum = parseInt(m3[3], 10);
+      curArc = arcs.find((a) => a.vol === curVol && a.lo <= curNum && curNum <= a.hi) || null;
+    }
+    if (!curArc) {
+      const m2 = chapStr.match(/(V([1-6])-(\d{2}))(?!\d)/i);
+      if (m2) {
+        const aid = m2[1].toUpperCase();
+        curArc = arcs.find((a) => a.id === aid) || null;
+        if (curArc) { curVol = curArc.vol; curNum = curArc.lo || 1; }
+      }
+    }
+    if (!curArc && chapStr) {
+      curArc = arcs.find((a) => chapStr.includes(a.title) || a.title.includes(chapStr)) || null;
+      if (curArc) { curVol = curArc.vol; curNum = curArc.lo || 1; }
+    }
+    if (!curArc) {
+      const sm = stageStr.match(/(?:^|[^0-9])(0?[1-9]|1[0-8])(?:[^0-9]|$)/);
+      const sNum = sm ? parseInt(sm[1], 10) : 1;
+      curArc = arcs.find((a) => a.stageNum === sNum) || arcs[0];
+      if (curArc) { curVol = curArc.vol; curNum = curArc.lo || 1; }
+    }
+    let curCh = null, nextCh = null;
+    const vArr = state.volChapters[String(curVol)];
+    if (Array.isArray(vArr) && vArr.length) {
+      let idx = vArr.findIndex((r) => r[0] === curNum);
+      if (idx < 0) idx = vArr.findIndex((r) => r[0] > curNum);
+      if (idx < 0) idx = 0;
+      const r = vArr[idx];
+      curCh = { id: `V${curVol}-${pad3(r[0])}`, vol: curVol, num: r[0], title: r[1], loc: r[2], chars: r[3], plot: r[4], fs: r[5], hook: r[6], stageCode: curArc ? curArc.stageCode : '01_卷1上·重生蛰伏' };
+      const rn = vArr[idx + 1];
+      if (rn) {
+        const nArc = arcs.find((a) => a.vol === curVol && a.lo <= rn[0] && rn[0] <= a.hi) || curArc;
+        nextCh = { id: `V${curVol}-${pad3(rn[0])}`, vol: curVol, num: rn[0], title: rn[1], loc: rn[2], chars: rn[3], plot: rn[4], fs: rn[5], hook: rn[6], stageCode: nArc ? nArc.stageCode : '01_卷1上·重生蛰伏' };
+      } else if (curVol < 6) {
+        const nextArc = arcs.find((a) => a.vol === curVol + 1);
+        if (nextArc) nextCh = { id: nextArc.id, vol: nextArc.vol, num: nextArc.lo || 1, title: nextArc.title, hook: nextArc.triggerHook, stageCode: nextArc.stageCode, isArc: true };
+      }
+    }
+    return { curArc, curCh, nextCh, curVol, curNum, arcs };
+  }
+
+  async function anchorStoryNode({ id, title, stageCode, hook, isAdvance = false }) {
+    if (!id) return;
+    const r = await mutateMvuStatData(topWin, (s) => {
+      if (!s.剧情阶段 || typeof s.剧情阶段 !== 'object') s.剧情阶段 = {};
+      if (stageCode) s.剧情阶段.当前阶段 = stageCode;
+      s.剧情阶段.当前章节 = `${id} · ${title}`;
+    }, { messageId: state.messageId, fallbackData: state.data });
+    if (r.statData) state.data = r.statData;
+    const promptLine = `[剧情回轨:${id}] 我留意到外界传来与「${title}」相关的风声与动静（${hook || '按原著节点顺势展开'}），顺势循着线索探入此节，自然衔接原著剧情。`;
+    appendToHostInput(doc, promptLine, toast);
+    renderAll();
+    toast(isAdvance ? `已推进至「${id} · ${title}」并填入回轨引子` : `已锚定回轨「${id} · ${title}」并同步存档`);
+    close();
+  }
 
   function toast(msg, bad = false) {
     clearTimeout(state.toastTimer);
@@ -529,31 +675,41 @@ export function mountPanel(options = {}) {
   const navRight = el('div', 'gz-nav-right');
   const palBtn = el('button', 'gz-palette-pill');
   palBtn.type = 'button';
-  palBtn.title = '一键切换「冷白·正红」与「雾绿·森林绿」主题色盘';
+  palBtn.title = '一键切换「冷白·正红」「雾绿·森绿」「黑曜·亮绿（深色）」三套主题';
   palBtn.appendChild(el('span', 'gz-palette-swatch'));
-  const palLbl = el('span', '', state.palette === 'mist-forest' ? '雾绿·森绿' : '冷白·正红');
+  const palShortName = (pid) => (PALETTES.find(([id]) => id === pid) || PALETTES[0])[1];
+  const palLbl = el('span', '', palShortName(state.palette));
   palBtn.appendChild(palLbl);
   function applyPalette(nextPal, broadcast = true) {
-    const pal = nextPal === 'mist-forest' ? 'mist-forest' : 'porcelain-red';
+    const pal = normalizePalette(nextPal);
     state.palette = pal;
     root.setAttribute('data-gz-palette', pal);
-    palLbl.textContent = pal === 'mist-forest' ? '雾绿·森绿' : '冷白·正红';
+    try { doc.documentElement.setAttribute('data-gz-palette', pal); } catch (_) {}
+    palLbl.textContent = palShortName(pal);
     try { topWin.localStorage.setItem(PALETTE_KEY, pal); } catch (_) {}
     if (state.data) renderControl(state.data);
     if (broadcast) {
       try { topWin.dispatchEvent(new topWin.CustomEvent('gz-v7-palette-changed', { detail: pal })); } catch (_) {}
     }
   }
+  function applyStoryMode(nextMode) {
+    const mode = nextMode === 'native' ? 'native' : 'card';
+    state.storyMode = mode;
+    try { doc.documentElement.setAttribute('data-gz-story-mode', mode); } catch (_) {}
+    try { topWin.localStorage.setItem(STORY_MODE_KEY, mode); } catch (_) {}
+    if (state.data) renderControl(state.data);
+  }
   palBtn.addEventListener('click', () => {
-    const next = state.palette === 'mist-forest' ? 'porcelain-red' : 'mist-forest';
+    const idx = PALETTES.findIndex(([id]) => id === state.palette);
+    const next = PALETTES[(idx + 1) % PALETTES.length][0];
     applyPalette(next, true);
-    toast(next === 'mist-forest' ? '已切换为「雾绿 · 森林绿 · 亮绿」主题色盘' : '已切换为「冷白 · 银灰 · 正红」主题色盘');
+    const meta = PALETTES.find(([id]) => id === next) || PALETTES[0];
+    toast(`已切换主题：${meta[1]}`);
   });
   function onExternalPalette(ev) {
-    const p = ev && ev.detail;
-    if ((p === 'mist-forest' || p === 'porcelain-red') && p !== state.palette) {
-      applyPalette(p, false);
-    }
+    const raw = ev && ev.detail;
+    const p = normalizePalette(typeof raw === 'string' ? raw : (raw && raw.palette));
+    if (p !== state.palette) applyPalette(p, false);
   }
   topWin.addEventListener('gz-v7-palette-changed', onExternalPalette);
 
@@ -962,11 +1118,16 @@ export function mountPanel(options = {}) {
 
     const hlKv = el('div', 'gz-hairline-kv');
     const aptConst = [fmt(id.资质, ''), present(id.体质) && id.体质 !== '无' && id.体质 !== '无特殊体质' ? id.体质 : ''].filter(present).join(' · ') || '—';
+    const pathDisp = present(id.自创流派)
+      ? `自创 · ${String(id.自创流派).split('｜')[0]}`
+      : (present(id.主修流派)
+        ? (present(id.辅修流派) ? `${id.主修流派}（主）/ ${id.辅修流派}（辅）` : `${id.主修流派}（主）`)
+        : fmt(id.流派, '—'));
     [
       ['生命层次', fmt(cult.生命层次, '凡人')],
       ['本命蛊', fmt(id.本命蛊, '无')],
       ['资质体质', aptConst],
-      ['主修与状态', [fmt(id.流派, '—'), fmt(cult.伤势与状态, '完好')].join(' · ')],
+      ['主修与状态', [pathDisp, fmt(cult.伤势与状态, '完好')].join(' · ')],
     ].forEach(([k, val]) => {
       const r = el('div', 'gz-hairline-row');
       r.appendChild(el('span', '', k));
@@ -1016,7 +1177,7 @@ export function mountPanel(options = {}) {
     railBar.appendChild(el('span', 'gz-rail-arrow', '▸'));
     railBar.appendChild(el('span', 'gz-rail-dot'));
     railDock.appendChild(railBar);
-    railDock.appendChild(el('span', 'gz-rail-tip', '点正红细条 · 向右弹出四仪 ▸'));
+    railDock.appendChild(el('span', 'gz-rail-tip', '点侧边细条 · 向右弹出四仪 ▸'));
 
     const tray = el('div', 'gz-rail-tray');
     const tHead = el('div'); tHead.style.display = 'flex'; tHead.style.justifyContent = 'space-between'; tHead.style.alignItems = 'center';
@@ -1837,14 +1998,186 @@ export function mountPanel(options = {}) {
     v.appendChild(body);
   }
 
-  /* ─── 渲染分区 4：行迹任务 + 近期事件 + V5.5→V6.0 迁移检查 ─── */
+  /* ─── 渲染分区 4：行迹任务 + 三层原著剧情罗盘（6卷 × 56弧线 × 2,335逐章节点） ─── */
   function renderEvents(sd) {
     const v = viewEls.events; v.replaceChildren();
     const body = el('div', 'gz-panel-body');
     const task = sd.任务 || {}, curT = records(task.当前任务), histT = records(task.任务记录), evs = records(sd.近期事件);
-    body.appendChild(makeFolioBanner('events', '行迹任务与近期事件', '进行中悬赏、已销账里程碑与大世界事件'));
+    const hw = readHeavensWillState(sd);
+    body.appendChild(makeFolioBanner('events', '行迹任务与原著剧情罗盘', '6 卷 × 56 弧线 × 全本 2,335 逐章节点（形态 A 单卡内置 · 一节不漏）'));
 
-    const tCard = el('section', 'gz-glass-card gz-pitem'); tCard.style.setProperty('--pi', '0');
+    const compCard = el('section', 'gz-glass-card gz-pitem'); compCard.style.setProperty('--pi', '0');
+    const cHead = el('div'); cHead.style.display = 'flex'; cHead.style.justifyContent = 'space-between'; cHead.style.alignItems = 'center'; cHead.style.flexWrap = 'wrap'; cHead.style.gap = '8px';
+    const cTitleBox = el('div');
+    cTitleBox.appendChild(el('strong', '', '原著剧情罗盘 · 6 卷 · 56 弧线 · 2,335 逐章节点'));
+    cTitleBox.appendChild(el('div', 'gz-sub', '已直接从 840 万字精校原著逐节精炼。支持分卷浏览、按节号/标题/人物/《人祖传》实时搜本卷单章，展开任意弧线即可一键锚定回轨到具体某一节。'));
+    const cBadges = el('div'); cBadges.style.display = 'flex'; cBadges.style.gap = '6px'; cBadges.style.alignItems = 'center'; cBadges.style.flexWrap = 'wrap';
+    const hwPill = el('button', 'gz-btn', hw.enabled ? `天意纠偏：开（盯防 ${hw.watch}）` : '天意纠偏：关（自由沙盒）');
+    hwPill.type = 'button'; hwPill.style.minHeight = '26px'; hwPill.style.padding = '2px 10px'; hwPill.style.fontSize = '11.5px';
+    hwPill.addEventListener('click', () => switchTab('control', false));
+    cBadges.appendChild(hwPill);
+    cHead.appendChild(cTitleBox); cHead.appendChild(cBadges);
+    compCard.appendChild(cHead);
+
+    if (!state.storyCatalog) {
+      compCard.appendChild(el('div', 'gz-sub', state.storyCatalogLoading ? '正在加载 6 卷 2,335 节原著罗盘索引…' : '正在准备原著罗盘索引…'));
+      loadStoryCatalog();
+    } else {
+      const { curArc, curCh, nextCh, curVol, curNum, arcs } = resolveCurrentChapter(state.storyCatalog, sd);
+      if (curArc && !state._compassVolUserPicked) state.compassVol = curArc.vol;
+      // Ensure active volume chapter shard is loaded
+      if (!state.volChapters[String(curVol)] && !state.volChaptersLoading[String(curVol)]) loadVolumeChapters(curVol);
+      if (!state.volChapters[String(state.compassVol)] && !state.volChaptersLoading[String(state.compassVol)]) loadVolumeChapters(state.compassVol);
+
+      // 当前节焦点卡
+      if (curArc) {
+        const curBox = el('div', 'gz-compass-item is-current');
+        const ch = el('div', 'gz-compass-item-head');
+        const chL = el('div'); chL.style.display = 'flex'; chL.style.alignItems = 'center'; chL.style.gap = '8px'; chL.style.flexWrap = 'wrap';
+        chL.appendChild(el('span', 'gz-compass-code', curCh ? `当前节 · ${curCh.id}` : `当前篇 · ${curArc.id}`));
+        chL.appendChild(el('strong', '', curCh ? `《${curCh.title}》` : `${curArc.title}（${curArc.range}）`));
+        ch.appendChild(chL);
+        ch.appendChild(el('span', 'gz-sub', curArc.volName));
+        curBox.appendChild(ch);
+        if (curCh) {
+          if (curCh.loc || curCh.chars) curBox.appendChild(el('div', 'gz-sub', [curCh.loc ? ('地点：' + curCh.loc) : '', curCh.chars ? ('人物：' + curCh.chars) : ''].filter(Boolean).join(' ｜ ')));
+          curBox.appendChild(el('div', 'gz-sub', curCh.plot));
+          if (curCh.fs) curBox.appendChild(el('div', 'gz-compass-fs-tag', '✦ ' + curCh.fs));
+        } else {
+          curBox.appendChild(el('div', 'gz-sub', curArc.summary));
+        }
+        if (nextCh) {
+          curBox.appendChild(el('div', 'gz-compass-hook', `下一节预告 · ${nextCh.id}《${nextCh.title}》｜${nextCh.hook}`));
+          const acts = el('div', 'gz-compass-actions');
+          const advBtn = el('button', 'gz-btn is-red', `推进至下一节（${nextCh.id} · ${nextCh.title}）›`);
+          advBtn.type = 'button'; advBtn.style.minHeight = '30px';
+          advBtn.addEventListener('click', () => anchorStoryNode({ id: nextCh.id, title: nextCh.title, stageCode: nextCh.stageCode, hook: nextCh.hook, isAdvance: true }));
+          acts.appendChild(advBtn);
+          curBox.appendChild(acts);
+        }
+        compCard.appendChild(curBox);
+      }
+
+      // 卷级页签
+      const volTabs = el('div', 'gz-compass-vol-tabs');
+      state.storyCatalog.volumes.forEach((vol) => {
+        const active = vol.vol === state.compassVol;
+        const cnt = vol.chapterCount || (vol.arcs || []).reduce((s, a) => s + (a.count || 0), 0);
+        const vb = el('button', active ? 'gz-btn is-red' : 'gz-btn', `卷${vol.vol} · ${(vol.name.split('·')[1] || vol.name).trim()} (${cnt}节)`);
+        vb.type = 'button'; vb.style.minHeight = '28px'; vb.style.padding = '2px 10px'; vb.style.fontSize = '11.5px';
+        vb.addEventListener('click', () => {
+          state.compassVol = vol.vol;
+          state._compassVolUserPicked = true;
+          loadVolumeChapters(vol.vol);
+          renderEvents(state.data || {});
+        });
+        volTabs.appendChild(vb);
+      });
+      compCard.appendChild(volTabs);
+
+      // 本卷逐章实时搜索框
+      const searchIn = el('input', 'gz-compass-search');
+      searchIn.type = 'search';
+      searchIn.placeholder = `在卷 ${state.compassVol} 全部单章中搜索（如：节号 130 / 人祖 / 巨开碑 / 春秋蝉 / 定仙游）…`;
+      searchIn.value = state.compassSearch || '';
+      const resultsBox = el('div', 'gz-compass-list');
+
+      const curVolObj = state.storyCatalog.volumes.find((x) => x.vol === state.compassVol) || state.storyCatalog.volumes[0];
+      const volArr = state.volChapters[String(state.compassVol)] || null;
+
+      function makeSingleChapterCard(r, arcObj) {
+        const cid = `V${state.compassVol}-${pad3(r[0])}`;
+        const isCur = Boolean(state.compassVol === curVol && r[0] === curNum);
+        const card = el('div', 'gz-compass-ch-card' + (isCur ? ' is-current' : ''));
+        const hd = el('div', 'gz-compass-item-head');
+        const hl = el('div'); hl.style.display = 'flex'; hl.style.alignItems = 'center'; hl.style.gap = '6px'; hl.style.flexWrap = 'wrap';
+        hl.appendChild(el('span', 'gz-compass-code', cid));
+        hl.appendChild(el('strong', '', r[1]));
+        const btn = el('button', isCur ? 'gz-btn' : 'gz-btn is-black', isCur ? '重新引导此节' : '锚定回轨此节');
+        btn.type = 'button'; btn.style.minHeight = '24px'; btn.style.padding = '1px 9px'; btn.style.fontSize = '11px';
+        btn.addEventListener('click', () => anchorStoryNode({ id: cid, title: r[1], stageCode: arcObj ? arcObj.stageCode : '01_卷1上·重生蛰伏', hook: r[6] || r[4].slice(0, 28) }));
+        hd.appendChild(hl); hd.appendChild(btn);
+        card.appendChild(hd);
+        if (r[2] || r[3]) card.appendChild(el('div', 'gz-sub', [r[2] ? ('地点：' + r[2]) : '', r[3] ? ('人物：' + r[3]) : ''].filter(Boolean).join(' ｜ ')));
+        card.appendChild(el('div', 'gz-sub', r[4]));
+        if (r[5]) card.appendChild(el('div', 'gz-compass-fs-tag', '✦ ' + r[5]));
+        return card;
+      }
+
+      function renderCompassResults() {
+        resultsBox.replaceChildren();
+        const q = String(state.compassSearch || '').trim().toLowerCase();
+        if (q) {
+          if (!volArr) {
+            resultsBox.appendChild(el('div', 'gz-sub', `正在加载卷 ${state.compassVol} 单章分片以执行搜索…`));
+            loadVolumeChapters(state.compassVol);
+            return;
+          }
+          const volArcs = curVolObj.arcs || [];
+          const hits = volArr.filter((r) => {
+            const cid = `v${state.compassVol}-${pad3(r[0])}`;
+            return `${cid} ${r[0]} ${r[1]} ${r[2]} ${r[3]} ${r[4]} ${r[5]} ${r[6]}`.toLowerCase().includes(q);
+          });
+          resultsBox.appendChild(el('div', 'gz-sub', `卷 ${state.compassVol} 命中 ${hits.length} 节（展示前 ${Math.min(40, hits.length)} 节）：`));
+          hits.slice(0, 40).forEach((r) => {
+            const aObj = volArcs.find((a) => a.lo <= r[0] && r[0] <= a.hi) || volArcs[0];
+            resultsBox.appendChild(makeSingleChapterCard(r, aObj));
+          });
+          if (!hits.length) resultsBox.appendChild(el('div', 'gz-sub', '本卷未搜到匹配单节，可切换其他卷再搜。'));
+          return;
+        }
+        (curVolObj.arcs || []).forEach((arc) => {
+          const isCurArc = Boolean(curArc && curArc.id === arc.id);
+          const expanded = Boolean(state.expandedArcs[arc.id]);
+          const item = el('article', 'gz-compass-item' + (isCurArc ? ' is-current' : ''));
+          const ih = el('div', 'gz-compass-item-head');
+          const il = el('div'); il.style.display = 'flex'; il.style.alignItems = 'center'; il.style.gap = '7px'; il.style.flexWrap = 'wrap';
+          il.appendChild(el('span', 'gz-compass-code', arc.id));
+          il.appendChild(el('strong', '', arc.title));
+          il.appendChild(el('span', 'gz-sub', `${arc.range} · ${arc.count || 0} 节`));
+
+          const btns = el('div'); btns.style.display = 'flex'; btns.style.gap = '6px'; btns.style.flexWrap = 'wrap';
+          const expBtn = el('button', 'gz-btn', expanded ? `收起单节 ▴` : `展开本篇 ${arc.count || ''} 节 ▾`);
+          expBtn.type = 'button'; expBtn.style.minHeight = '26px'; expBtn.style.padding = '2px 10px'; expBtn.style.fontSize = '11.5px';
+          expBtn.addEventListener('click', () => {
+            state.expandedArcs[arc.id] = !expanded;
+            if (!expanded && !state.volChapters[String(state.compassVol)]) loadVolumeChapters(state.compassVol);
+            renderCompassResults();
+          });
+          const anchorArcBtn = el('button', isCurArc ? 'gz-btn' : 'gz-btn is-black', '锚定本篇');
+          anchorArcBtn.type = 'button'; anchorArcBtn.style.minHeight = '26px'; anchorArcBtn.style.padding = '2px 10px'; anchorArcBtn.style.fontSize = '11.5px';
+          anchorArcBtn.addEventListener('click', () => anchorStoryNode({ id: arc.id, title: arc.title, stageCode: arc.stageCode, hook: arc.triggerHook }));
+          btns.appendChild(expBtn); btns.appendChild(anchorArcBtn);
+          ih.appendChild(il); ih.appendChild(btns);
+          item.appendChild(ih);
+          item.appendChild(el('div', 'gz-sub', arc.summary));
+          item.appendChild(el('div', 'gz-compass-hook', '入局引子：' + arc.triggerHook));
+
+          if (expanded) {
+            const chList = el('div', 'gz-compass-ch-list');
+            if (!volArr) {
+              chList.appendChild(el('div', 'gz-sub', `正在拉取卷 ${state.compassVol} 单章详情…`));
+            } else {
+              const rows = volArr.filter((r) => arc.lo <= r[0] && r[0] <= arc.hi);
+              rows.forEach((r) => chList.appendChild(makeSingleChapterCard(r, arc)));
+            }
+            item.appendChild(chList);
+          }
+          resultsBox.appendChild(item);
+        });
+      }
+
+      searchIn.addEventListener('input', () => {
+        state.compassSearch = searchIn.value;
+        renderCompassResults();
+      });
+      renderCompassResults();
+      compCard.appendChild(searchIn);
+      compCard.appendChild(resultsBox);
+    }
+    body.appendChild(compCard);
+
+    const tCard = el('section', 'gz-glass-card gz-pitem'); tCard.style.setProperty('--pi', '1');
     tCard.appendChild(el('strong', '', '当前任务与已销账归档'));
     const g2 = el('div', 'gz-grid-2');
     const boxCur = el('div', 'gz-glass-card'); boxCur.style.padding = '14px 16px';
@@ -1860,7 +2193,7 @@ export function mountPanel(options = {}) {
     tCard.appendChild(g2);
     body.appendChild(tCard);
 
-    const eCard = el('section', 'gz-glass-card gz-pitem'); eCard.style.setProperty('--pi', '1');
+    const eCard = el('section', 'gz-glass-card gz-pitem'); eCard.style.setProperty('--pi', '2');
     eCard.appendChild(el('strong', '', `近期重大事件（${evs.length}）`));
     if (evs.length) evs.forEach((e) => eCard.appendChild(el('div', 'gz-voice-box', `${e.key}：${fmt(e.value)}`)));
     else eCard.appendChild(el('div', 'gz-sub', '暂无登记近期事件。'));
@@ -1869,31 +2202,37 @@ export function mountPanel(options = {}) {
     // 旧档版本检查提示
     const ver = sd._变量版本 || '未知旧版';
     if (ver !== VERSION) {
-      const mCard = el('section', 'gz-glass-card gz-pitem'); mCard.style.setProperty('--pi', '2');
+      const mCard = el('section', 'gz-glass-card gz-pitem'); mCard.style.setProperty('--pi', '3');
       mCard.appendChild(el('strong', '', `当前存档兼容状态（变量 ${ver} → 界面 V${VERSION}）`));
-      mCard.appendChild(el('div', 'gz-sub', 'V7.1 面板已自动兼容旧档缺省字段，不会报错丢失数据。若在最新楼层游玩，福地状态与智慧光晕控制均可直接生效。'));
+      mCard.appendChild(el('div', 'gz-sub', 'V7.2 面板已完全兼容旧档缺省字段，不会报错丢失数据。原著剧情罗盘、三色主题、极简原生正文模式与可选天意纠偏均可在老存档中即开即用。'));
       body.appendChild(mCard);
     }
     v.appendChild(body);
   }
 
-  /* ─── 渲染分区 5：控制中心（无限智慧光晕 + 宝黄天小手机 + 显示偏好） ─── */
+  /* ─── 渲染分区 5：控制中心（三套主题 + 正文预设适配 + 天意纠偏 + 无限智慧光晕 + 宝黄天小手机） ─── */
   function renderControl(sd) {
     const v = viewEls.control; v.replaceChildren();
     const body = el('div', 'gz-panel-body');
     const halo = readHaloState(sd);
+    const hw = readHeavensWillState(sd);
     const imm = isImmortalState(sd);
     const earlyBht = isBhtEarlyUnlocked();
-    body.appendChild(makeFolioBanner('control', '控制中心与主题色盘', '一键切肤（冷白正红 / 雾绿森林绿）、无限智慧光晕与宝黄天配置'));
+    body.appendChild(makeFolioBanner('control', '控制中心与主题色盘', '三套主题（含黑曜亮绿深色）、正文预设适配、天意纠偏、无限智慧光晕与宝黄天'));
 
-    // 0. 画卷主题色盘（冷白·正红 vs 雾绿·森林绿·亮绿）
+    // 0. 画卷主题色盘（冷白·正红 / 雾绿·森林绿 / 黑曜·透白·亮绿深色）
     const palCard = el('section', 'gz-glass-card gz-pitem'); palCard.style.setProperty('--diag', '0');
-    palCard.appendChild(el('strong', '', '画卷主题色盘（实时同步大命簿与楼内状态栏）'));
-    palCard.appendChild(el('div', 'gz-sub', '严格三色克制体系：默认东方工业白瓷，也可一键切为「雾绿底 · 森林绿横幅 · 亮绿焦点」，自动记住偏好。'));
-    const palGrid = el('div', 'gz-ctrl-style-grid');
-    PALETTES.forEach(([pid, pShort, pDesc]) => {
+    palCard.appendChild(el('strong', '', '画卷主题色盘（实时同步大命簿、楼内状态栏、捏人页与正文卡片）'));
+    palCard.appendChild(el('div', 'gz-sub', '三套严格克制的三色方案：冷白正红、雾绿森绿，以及 V7.2 新增的「大面积黑曜黑 · 透白玻璃卡片 · 亮绿点缀」深色护眼模式。'));
+    const palGrid = el('div', 'gz-palette-grid-3');
+    PALETTES.forEach(([pid, pShort, pDesc, swatches]) => {
       const b = el('button', 'gz-ctrl-style-card' + (state.palette === pid ? ' is-selected' : ''));
       b.type = 'button';
+      const dots = el('div', 'gz-palette-dots');
+      (swatches || []).forEach((hex) => {
+        const d = el('i'); d.style.background = hex; dots.appendChild(d);
+      });
+      b.appendChild(dots);
       b.appendChild(el('strong', '', pShort + (state.palette === pid ? ' · 当前生效' : '')));
       b.appendChild(el('span', 'gz-sub', pDesc));
       b.addEventListener('click', () => {
@@ -1906,6 +2245,70 @@ export function mountPanel(options = {}) {
     palCard.appendChild(palGrid);
     palCard.appendChild(el('span', 'gz-wall-glint'));
     body.appendChild(palCard);
+
+    // 0.5 正文阅读样式与外部预设美化适配
+    const proseCard = el('section', 'gz-glass-card gz-pitem'); proseCard.style.setProperty('--diag', '0');
+    proseCard.appendChild(el('strong', '', '正文阅读样式 · 外部预设美化适配'));
+    proseCard.appendChild(el('div', 'gz-sub', 'V7.2 已彻底移除会吞掉外部预设标签的正文 iframe，预设输出的发光字（如 <span style="...">【电磁蛊】</span>）与 Markdown 现已原生渲染；若希望完全卸下本卡正文外框交给外部预设接管，切至「极简原生」即可。'));
+    const proseGrid = el('div', 'gz-ctrl-style-grid');
+    [
+      ['card', '演义排印卡片（推荐）', '保留清爽纸面/黑曜正文卡片与三主题自动联动，同时完整兼容预设 HTML 与 Markdown 美化。'],
+      ['native', '极简原生模式（适配预设美化）', '彻底隐藏卡片标头与边框底色，让正文 100% 融入酒馆原对话气泡或第三方预设美化主题。'],
+    ].forEach(([mode, title, desc]) => {
+      const b = el('button', 'gz-ctrl-style-card' + (state.storyMode === mode ? ' is-selected' : ''));
+      b.type = 'button';
+      b.appendChild(el('strong', '', title + (state.storyMode === mode ? ' · 当前生效' : '')));
+      b.appendChild(el('span', 'gz-sub', desc));
+      b.addEventListener('click', () => {
+        applyStoryMode(mode);
+        toast(mode === 'native' ? '已切至「极简原生」正文模式，完全交由酒馆与预设排版' : '已切至「演义排印卡片」模式，跟随三主题自动换肤');
+      });
+      proseGrid.appendChild(b);
+    });
+    proseCard.appendChild(proseGrid);
+    proseCard.appendChild(el('span', 'gz-wall-glint'));
+    body.appendChild(proseCard);
+
+    // 0.8 可选硬核机制：天意纠偏 · 宿命盯防
+    const hwCard = el('section', 'gz-glass-card gz-pitem'); hwCard.style.setProperty('--diag', '1');
+    const hwHead = el('div'); hwHead.style.display = 'flex'; hwHead.style.justifyContent = 'space-between'; hwHead.style.alignItems = 'center'; hwHead.style.flexWrap = 'wrap'; hwHead.style.gap = '10px';
+    const hwTitle = el('div');
+    hwTitle.appendChild(el('strong', '', '天意纠偏 · 宿命盯防（可选硬核开关）'));
+    hwTitle.appendChild(el('div', 'gz-sub', '默认关闭（0 Token，完全自由探索 + 靠「原著剧情罗盘」手动回轨）；开启后按原著天意法则反制剧烈偏轨。'));
+    const hwBadge = el('span', 'gz-pill-tag' + (hw.enabled ? ' is-red' : ' is-dormant'), hw.enabled ? `已开启 · 盯防度 ${hw.watch}/100` : '已关闭（0 Token）');
+    hwHead.appendChild(hwTitle); hwHead.appendChild(hwBadge);
+    hwCard.appendChild(hwHead);
+
+    const hwMeter = el('div', 'gz-hw-meter');
+    const hwFill = el('span', 'gz-hw-fill' + (hw.watch >= 70 ? ' is-danger' : (hw.watch >= 30 ? ' is-warn' : '')));
+    hwFill.style.width = `${Math.max(hw.enabled ? 4 : 0, hw.watch)}%`;
+    hwMeter.appendChild(hwFill);
+    hwCard.appendChild(hwMeter);
+
+    const tierTxt = hw.watch >= 70 ? '三阶 · 天意围猎（天庭/监天塔推算 + 凶劫围剿）' : (hw.watch >= 30 ? '二阶 · 主动纠偏（兽潮灾劫 + 替方源补机缘）' : '一阶 · 潜伏观察（轻微气运试探）');
+    hwCard.appendChild(el('div', 'gz-sub', `三大触发红线：① 大幅刺激命定尊者或其布局；② 破坏义天山（阶段12）前方源的机缘或尝试扼杀其成长；③ 剧烈篡改五域大势。当前警戒档位：${tierTxt}（宿命蛊毁后压制折半，绝不机械秒杀）。`));
+    if (hw.log) hwCard.appendChild(el('div', 'gz-voice-box', '天意记账：' + hw.log));
+
+    const hwBtn = el('button', hw.enabled ? 'gz-btn is-red' : 'gz-btn is-black', hw.enabled ? '● 天意纠偏已开启（点此关闭）' : '○ 当前关闭（点此开启硬核天意纠偏）');
+    hwBtn.type = 'button'; hwBtn.style.justifySelf = 'start';
+    hwBtn.addEventListener('click', async () => {
+      const nextOn = !hw.enabled;
+      const r = await mutateMvuStatData(topWin, (s) => {
+        if (!s.系统 || typeof s.系统 !== 'object') s.系统 = {};
+        const prev = (s.系统.天意纠偏 && typeof s.系统.天意纠偏 === 'object') ? s.系统.天意纠偏 : {};
+        s.系统.天意纠偏 = {
+          启用: nextOn,
+          盯防度: Number.isFinite(Number(prev.盯防度)) ? Number(prev.盯防度) : 0,
+          触发记录: typeof prev.触发记录 === 'string' ? prev.触发记录 : '',
+        };
+      }, { messageId: state.messageId, fallbackData: state.data });
+      if (r.statData) state.data = r.statData;
+      renderAll();
+      toast(nextOn ? '已开启「天意纠偏 · 宿命盯防」，下一回合生效' : '已关闭天意纠偏（0 Token 自由沙盒模式）');
+    });
+    hwCard.appendChild(hwBtn);
+    hwCard.appendChild(el('span', 'gz-wall-glint'));
+    body.appendChild(hwCard);
 
     // 1. 无限智慧光晕控制中心
     const haloCard = el('section', 'gz-glass-card gz-pitem'); haloCard.style.setProperty('--pi', '1'); haloCard.style.setProperty('--diag', '1');
