@@ -5,11 +5,11 @@
  *   底部扁圆悬浮栏、挤压左推留白顶落切页、左侧正红细条四仪抽屉、iOS 液体玻璃知识库与 C1 数据绑定
  */
 import { createKbModal, resolveTopWindow, ensureStylesheetInDoc } from './lib/kb-modal.mjs';
-import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.2.0';
+import { createTreasureHeavenModal } from './lib/treasure-heaven.mjs?rev=7.2.1';
 import { mutateMvuStatData } from './lib/mvu-bridge.mjs';
 import { resolveFangYuanStagePortrait, resolveCharacterPortrait, FANGYUAN_STAGES, FANGYUAN_CLONES } from './lib/portraits.mjs';
 
-const VERSION = '7.2.0';
+const VERSION = '7.2.1';
 const BHT_EARLY_KEY = 'gzr-v7:bht-early-unlock';
 const PALETTE_KEY = 'gzr-v7:palette';
 const STORY_MODE_KEY = 'gzr-v7:story-mode';
@@ -437,7 +437,7 @@ export function mountPanel(options = {}) {
     try {
       const ctrl = new AbortController();
       const tm = topWin.setTimeout(() => ctrl.abort(), 8000);
-      const res = await fetch(baseUrl + 'lib/story-chapters.json?rev=7.2.0', { signal: ctrl.signal, cache: 'default' });
+      const res = await fetch(baseUrl + 'lib/story-chapters.json?rev=7.2.1', { signal: ctrl.signal, cache: 'default' });
       topWin.clearTimeout(tm);
       if (res.ok) {
         const j = await res.json();
@@ -460,7 +460,7 @@ export function mountPanel(options = {}) {
     try {
       const ctrl = new AbortController();
       const tm = topWin.setTimeout(() => ctrl.abort(), 10000);
-      const res = await fetch(baseUrl + `lib/chapters/vol${vol}.json?rev=7.2.0`, { signal: ctrl.signal, cache: 'default' });
+      const res = await fetch(baseUrl + `lib/chapters/vol${vol}.json?rev=7.2.1`, { signal: ctrl.signal, cache: 'default' });
       topWin.clearTimeout(tm);
       if (res.ok) {
         const j = await res.json();

@@ -12,7 +12,7 @@ import { resolveCharacterPortrait, resolveFangYuanStagePortrait } from './lib/po
 const MODE_KEY = 'gzr-v6:hud-mode';
 const BHT_EARLY_KEY = 'gzr-v7:bht-early-unlock';
 const PALETTE_KEY = 'gzr-v7:palette';
-const VERSION = '7.2.0';
+const VERSION = '7.2.1';
 const QUICK_ACTIONS = [
   ['探查四周', '我放缓脚步，暗中运转侦查手段，将四周地形、气息与暗处蛊虫痕迹逐一纳入视野。'],
   ['打坐回元', '我寻一处僻静所在盘膝入定，温养空窍窍壁，缓慢恢复损耗的真元。'],
@@ -144,6 +144,7 @@ export function mountInlineHud({
     const valid = (p === 'mist-forest' || p === 'obsidian-green') ? p : 'porcelain-red';
     root.setAttribute('data-gz-palette', valid);
     try { document.documentElement.setAttribute('data-gz-palette', valid); } catch (_) {}
+    try { topWin.document.documentElement.setAttribute('data-gz-palette', valid); } catch (_) {}
   }
   syncPaletteAttr();
   const toastEl = el('div', 'gz-toast');

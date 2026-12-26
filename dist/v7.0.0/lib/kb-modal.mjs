@@ -31,7 +31,7 @@ export function resolveTopWindow() {
 export function ensureStylesheetInDoc(baseUrl, doc) {
   const id = 'gz-v6-tokens-css';
   const existing = doc.getElementById(id);
-  const href = baseUrl + 'styles/v6-tokens.css?rev=7.2.0';
+  const href = baseUrl + 'styles/v6-tokens.css?rev=7.2.1';
   if (existing) {
     if (existing.getAttribute('href') !== href) existing.setAttribute('href', href);
     return;

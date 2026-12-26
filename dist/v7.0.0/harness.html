@@ -5,7 +5,7 @@
 <meta name="color-scheme" content="light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>蛊真人 V7 · 桌面+手机双端真跨框联调台</title>
-<link rel="stylesheet" href="./styles/v6-tokens.css?rev=7.2.0">
+<link rel="stylesheet" href="./styles/v6-tokens.css?rev=7.2.1">
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; overflow-x: hidden; }
@@ -85,15 +85,16 @@ try {
 解：优先入宝黄天采买六转防御或食道食料，切忌孤注一掷耗尽青提仙元。
 注：未知盲区——中洲十大古派近期动向尚未探明，建议保留定仙游脱身余量。</div></details>
 
-        <div class="gz-story-card" data-gz-story-renderer="7.2.0">
-          <div class="gz-story-head">
-            <span class="gz-story-brand"><span class="gz-story-dot" aria-hidden="true"></span>蛊真人 · 演义</span>
-            <span class="gz-story-ver">V7.2 排印</span>
+        <div class="custom-gz-story-card" data-gz-story-renderer="7.2.1" style="position:relative;max-width:780px;margin:8px auto;padding:22px 26px 20px;background:#ffffff;color:#111318;border:1px solid rgba(17,19,24,.09);border-radius:20px;box-shadow:0 12px 32px rgba(17,19,24,.08);font-family:'Songti SC','Noto Serif SC','Source Han Serif CN','STSong','SimSun',serif;line-height:1.92;box-sizing:border-box;">
+          <div class="custom-gz-story-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;padding-bottom:10px;border-bottom:1px solid rgba(17,19,24,.09);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;font-size:12px;color:#525866;">
+            <span class="custom-gz-story-brand" style="display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#111318;letter-spacing:.08em;"><span class="custom-gz-story-dot" aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#e01e2b;display:inline-block;flex:0 0 auto;"></span>蛊真人 · 演义</span>
+            <span class="custom-gz-story-ver">V7.2 排印</span>
           </div>
-          <div class="gz-story-body">
-            <p>狐仙福地荡魂山下，粉红水晶石林间风声轻拂。除却仅凭微弱电荷便能维持运转的本命<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【电磁蛊】</span>之外，化作白虹形态的<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【光虹蛊】</span>与二转<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【月芒蛊】</span>皆在空窍边缘沉浮——<strong>V7.2 原生正文容器不再吞掉任何外部预设 HTML 发光标签</strong>，并同步响应冷白 / 雾绿 / 黑曜亮绿深色与极简原生模式。</p>
+          <div class="custom-gz-story-body" style="min-width:0;font-size:15.5px;line-height:1.92;overflow-wrap:anywhere;">
+            <p>狐仙福地荡魂山下，粉红水晶石林间风声轻拂。除却仅凭微弱电荷便能维持运转的本命<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【电磁蛊】</span>之外，化作白虹形态的<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【光虹蛊】</span>与二转<span style="color:#00FFFF; text-shadow: 0 0 8px #00FFFF;">【月芒蛊】</span>皆在空窍边缘沉浮——<strong>V7.2.1 实装真酒馆 .custom-gz-* 短横线前缀与内联保底</strong>，<q>“哥，你醒了吗？”</q>同步响应冷白 / 雾绿 / 黑曜亮绿深色与极简原生模式。</p>
           </div>
         </div>
+        <div class="custom-gz-mvu-pill custom-gz-mvu-pill-done" style="margin:6px auto;max-width:760px;padding:6px 14px;border:1px solid rgba(17,19,24,.09);border-radius:999px;background:rgba(244,247,249,.92);color:#525866;font-size:11.5px;letter-spacing:.12em;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;"><span class="custom-gz-mvu-dot custom-gz-mvu-dot-done" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#111318;margin-right:7px;vertical-align:middle;"></span>命簿变量已同步</div>
 
         <iframe id="simHudFrame" class="h-iframe-sim" style="height:560px" title="模拟状态栏子框"></iframe>
       </div>
@@ -228,7 +229,7 @@ try {
     document.getElementById('viewNav').hidden = v !== 'nav';
     if (v === 'creator' && !crLoaded) {
       crLoaded = true;
-      crFrame.src = './creator.html?embed=1&skip=1&rev=7.2.0';
+      crFrame.src = './creator.html?embed=1&skip=1&rev=7.2.1';
     }
     if (v === 'nav' && !navInst) {
       navInst = mountNav({ container: document.getElementById('viewNav'), baseUrl: './', embedded: true, onEnterCreator: () => switchView('creator') });
